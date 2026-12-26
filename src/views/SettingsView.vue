@@ -1,5 +1,5 @@
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, markRaw, reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useData } from '../stores/data.js'
 import { useUi } from '../stores/ui.js'
@@ -45,7 +45,7 @@ async function savePass() {
 async function backup() { if (!(await session.requestEdit())) return; busy.value = true; try { const text = await data.backup(); session.assertEdit(); saveBlob(new Blob([text], { type: 'application/json' }), `${data.settings.workspace} backup ${data.now}.northlead`) } finally { busy.value = false } }
 const restore = ref(null), restoreInput = ref()
 async function pickRestore() { if (await session.requestEdit()) restoreInput.value.click() }
-async function readRestore(e) { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { restore.value = reactive({ head: readBackupHead(await f.text()), code: '', error: '' }) } catch (x) { toasts.error('Could not open that file', x.message) } }
+async function readRestore(e) { const f = e.target.files[0]; e.target.value = ''; if (!f) return; try { restore.value = reactive({ head: markRaw(readBackupHead(await f.text())), code: '', error: '' }) } catch (x) { toasts.error('Could not open that file', x.message) } }
 async function doRestore() { const r = restore.value; r.error = ''; busy.value = true; try { if (await data.restore(r.head, r.code)) { restore.value = null; toasts.success('Backup restored', `${fmtNum(data.leads.length)} leads`); router.push('/') } else r.error = 'That passcode does not open this backup.' } catch (x) { r.error = x.message } finally { busy.value = false } }
 const wipe = ref(false), word = ref('')
 async function askWipe() { if (await session.requestEdit()) { word.value = ''; wipe.value = true } }

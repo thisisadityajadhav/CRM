@@ -6,7 +6,7 @@ export const useToasts = defineStore('toasts', () => {
   let n = 0
   function push(tone, title, text = '', { undo = null, ms = tone === 'error' ? 9000 : undo ? 7000 : 4000 } = {}) {
     const id = ++n
-    items.value = [...items.value.slice(-3), { id, tone, title, text, undo }]
+    items.value = [...items.value.slice(-1), { id, tone, title, text, undo }]
     setTimeout(() => dismiss(id), ms)
   }
   const dismiss = (id) => { items.value = items.value.filter((t) => t.id !== id) }

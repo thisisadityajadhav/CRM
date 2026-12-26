@@ -51,7 +51,7 @@ const addTo = (v) => { if (v) { if (!team.value.includes(v)) team.value = [...te
   <el-dialog model-value title="Assign leads" width="580" append-to-body @close="ui.assign = null">
     <div class="stack">
       <section><h4>Which leads</h4>
-        <el-segmented v-model="scope" :options="scopes" block><template #default="{ item }"><span class="clip">{{ item.label }}<span v-if="item.n != null" class="faint num"> {{ fmtNum(item.n) }}</span></span></template></el-segmented>
+        <el-segmented v-model="scope" :options="scopes" block><template #default="{ item }"><span class="clip">{{ item.label }}<span v-if="item.n != null" class="faint num" style="margin-left: 6px">{{ fmtNum(item.n) }}</span></span></template></el-segmented>
         <div v-if="scope === 'tabs'" class="tabs"><el-checkbox-group v-model="tabs"><el-checkbox v-for="s in data.segments" :key="s.id" :value="s.id" :disabled="!tabCounts.get(s.id)">{{ s.label || s.name }} <span class="faint num">{{ fmtNum(tabCounts.get(s.id) ?? 0) }}</span></el-checkbox></el-checkbox-group></div>
         <p v-if="scope === 'view' && x.applied.length" class="faint small">{{ x.applied.join(' · ') }}</p>
         <el-checkbox v-model="onlyFree">Only leads without an owner</el-checkbox>

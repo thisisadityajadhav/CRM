@@ -21,7 +21,7 @@ async function assign() { if (await session.requestEdit()) ui.assign = { scope: 
 </script>
 <template>
   <div class="page">
-    <header class="page-head"><div><h1>Team</h1><p class="num">{{ data.activePeople.length }} active · {{ fmtNum(free) }} leads unassigned</p></div><div class="row"><el-button v-if="data.leads.length" @click="assign"><el-icon><IUser /></el-icon><span>Assign leads</span></el-button><el-button type="primary" @click="edit()"><el-icon><IPlus /></el-icon><span>Add person</span></el-button></div></header>
+    <header class="page-head"><div><h1>Team</h1><p class="num">{{ data.activePeople.length }} active · {{ fmtNum(free) }} leads unassigned</p></div><div class="row"><el-button v-if="data.leads.length" @click="assign"><el-icon><IUser /></el-icon><span>Assign leads</span></el-button><el-button v-if="data.people.length" type="primary" @click="edit()"><el-icon><IPlus /></el-icon><span>Add person</span></el-button></div></header>
     <div v-if="!data.people.length" class="card"><EmptyState icon="Avatar" title="Nobody here yet" text="Add people here, or just type a name when you assign leads and they join the team."><el-button type="primary" @click="edit()">Add person</el-button></EmptyState></div>
     <div v-else class="cards">
       <article v-for="s in stats" :key="s.person.id" class="card pad" :class="{ off: !s.person.active }">

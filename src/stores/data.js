@@ -346,6 +346,7 @@ export const useData = defineStore('data', () => {
   async function deleteEverything() {
     await exclusive(() => db.wipe())
     channel?.postMessage('reset')
+    location.hash = '#/'
     location.reload()
   }
 

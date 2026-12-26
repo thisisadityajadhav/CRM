@@ -11,7 +11,7 @@ const found = computed(() => checks.value.filter((c) => c.count)), clean = compu
 const TONE = { high: ['rose', 'Fix first'], medium: ['amber', 'Worth fixing'], low: ['slate', 'Minor'] }
 </script>
 <template>
-  <Workspace title="Data Quality" :sub="score == null ? 'No leads in this view' : `${score}% of leads have no important gaps`" :drill="false">
+  <Workspace :assignable="false" title="Data Quality" :sub="score == null ? 'No leads in this view' : `${score}% of leads have no important gaps`" :drill="false">
     <div v-if="!x.visible.length" class="card"><EmptyState icon="CircleCheck" title="Nothing to check yet" text="Import a workbook, or remove a filter." /></div>
     <template v-else>
       <div class="card pad"><div class="row" style="gap: 20px"><b class="num big">{{ score }}%</b><div class="grow"><p class="strong">Complete enough to work on</p><p class="muted small">Leads with none of the “Fix first” or “Worth fixing” issues below.</p><el-progress :percentage="score" :show-text="false" :stroke-width="7" style="margin-top: 10px" /></div></div></div>

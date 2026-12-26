@@ -8,6 +8,11 @@ const done = (tx) => new Promise((res, rej) => {
   tx.oncomplete = () => res()
   tx.onerror = tx.onabort = () => rej(tx.error ?? new Error('The browser refused to save'))
 })
+/** Queue writes in one transaction. If any of them cannot even be queued, nothing is saved. */
+function all(tx, fn) {
+  try { fn() } catch (e) { tx.abort(); throw e }
+  return done(tx)
+}
 const ask = (req) => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error) })
 
 export function open() {
@@ -42,23 +47,23 @@ export async function write(ops, key) {
   const rows = await Promise.all(ops.map((o) => (o.put ? seal(key, o.put) : null)))
   const db = await open()
   const tx = db.transaction([...new Set(ops.map((o) => o.c))], 'readwrite')
-  ops.forEach((o, i) => (rows[i] ? tx.objectStore(o.c).put(rows[i]) : tx.objectStore(o.c).delete(o.del)))
-  await done(tx)
+  await all(tx, () => ops.forEach((o, i) => (rows[i] ? tx.objectStore(o.c).put(rows[i]) : tx.objectStore(o.c).delete(o.del))))
 }
 
 /** Replace everything, including the lock record, atomically. Used by restore and passcode changes. */
 export async function replaceAll(data, key, lock) {
   const rows = await Promise.all(COLLECTIONS.map((c) => Promise.all((data[c] ?? []).map((r) => seal(key, r)))))
   const tx = (await open()).transaction([...COLLECTIONS, 'meta'], 'readwrite')
-  COLLECTIONS.forEach((c, i) => {
-    const s = tx.objectStore(c)
-    s.clear()
-    for (const r of rows[i]) s.put(r)
+  await all(tx, () => {
+    COLLECTIONS.forEach((c, i) => {
+      const s = tx.objectStore(c)
+      s.clear()
+      for (const r of rows[i]) s.put(r)
+    })
+    const meta = tx.objectStore('meta')
+    if (lock) meta.put({ id: 'lock', ...lock })
+    else meta.delete('lock')
   })
-  const meta = tx.objectStore('meta')
-  if (lock) meta.put({ id: 'lock', ...lock })
-  else meta.delete('lock')
-  await done(tx)
 }
 export async function setLock(lock) {
   const tx = (await open()).transaction('meta', 'readwrite')

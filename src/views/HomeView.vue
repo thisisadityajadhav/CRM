@@ -72,6 +72,7 @@ const TONE = { good: 'IStarFilled', warn: 'IWarningFilled', info: 'IDataLine' }
   </Workspace>
 </template>
 <style scoped>
+.lb td .faint { margin-left: 6px; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } @media (max-width: 1180px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } } @media (max-width: 460px) { .kpis { gap: 10px; } }
 .legend { flex: 0 0 47%; min-width: 0; display: grid; } .legend button { display: flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: 7px; font-size: 13px; width: 100%; } .legend button:hover { background: var(--hover); } .legend i { width: 9px; height: 9px; border-radius: 3px; flex: none; }
 .facts ul { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; } .facts li { display: flex; gap: 10px; line-height: 1.5; } .facts li button:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; } .facts .el-icon { margin-top: 3px; font-size: 15px; } .good { color: var(--green-ink); } .warn { color: var(--amber-ink); } .info { color: var(--accent); }

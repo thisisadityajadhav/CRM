@@ -106,4 +106,12 @@ describe('passcode', () => {
     expect(await data.restore(readBackupHead(file), 'hunter22')).toBe(true); expect(data.leads).toHaveLength(2)
     await data.removePasscode(); expect(await fresh()).toBe(true); await data.load(); expect(data.leads).toHaveLength(2)
   })
+  it('a write that fails half way leaves the old data in place', async () => {
+    const db = await import('../src/lib/db.js')
+    await db.replaceAll({ leads: [{ id: 'keep', company: 'Kept' }] }, null, null)
+    await expect(db.replaceAll({ leads: [{ id: 'a' }, { id: 'bad', fn: () => {} }] }, null, null)).rejects.toThrow()
+    expect((await db.loadAll(null)).leads.map((l) => l.id)).toEqual(['keep'])
+    await expect(db.write([{ c: 'leads', del: 'keep' }, { c: 'leads', put: { id: 'bad', fn: () => {} } }], null)).rejects.toThrow()
+    expect((await db.loadAll(null)).leads.map((l) => l.id)).toEqual(['keep'])
+  })
 })

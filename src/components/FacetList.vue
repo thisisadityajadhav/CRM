@@ -45,7 +45,7 @@ function toggle(v, side) {
 .head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 11px 4px; font-weight: 600; font-size: 13px; }
 .badge { background: var(--accent-soft); color: var(--accent-ink); border-radius: 99px; padding: 0 7px; font-size: 11.5px; }
 .chev { color: var(--ink-3); transition: transform var(--ease); font-size: 12px; } .chev.expanded { transform: rotate(180deg); }
-.opts { padding-bottom: 10px; display: grid; gap: 1px; }
+.opts { padding-bottom: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
 .opts .el-input { margin-bottom: 5px; }
 .opt { display: flex; border-radius: 7px; } .opt:hover { background: var(--hover); }
 .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; font-size: 13px; }
@@ -53,6 +53,6 @@ function toggle(v, side) {
 .in .box { background: var(--accent); border-color: var(--accent); }
 .ex .box { background: var(--rose-ink); border-color: var(--rose-ink); } .ex .pick .clip { text-decoration: line-through; color: var(--ink-3); }
 .cnt { color: var(--ink-3); font-size: 12px; } .zero:not(.in, .ex) .pick { color: var(--ink-3); }
-.not { width: 26px; display: grid; place-items: center; color: var(--ink-3); opacity: 0; } .opt:hover .not, .not:focus-visible, .ex .not { opacity: 1; } .not:hover { color: var(--rose-ink); }
+.not { width: 26px; flex: none; display: grid; place-items: center; color: var(--ink-3); opacity: 0; } .opt:hover .not, .not:focus-visible, .ex .not { opacity: 1; } .not:hover { color: var(--rose-ink); }
 @media (hover: none) { .not { opacity: 1; } }
 </style>

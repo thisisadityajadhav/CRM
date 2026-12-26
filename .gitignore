@@ -9,3 +9,4 @@ fixtures
 *.csv
 *.northlead
 dist-test
+*.whl

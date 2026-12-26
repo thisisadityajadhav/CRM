@@ -19,7 +19,7 @@ const total = computed(() => Object.values(buckets.value).reduce((n, l) => n + l
 const HELP = { Overdue: 'The due date has passed. The longest waiting come first.', 'Due today': 'Follow up with these today.', 'Due in 7 days': 'Coming up this week.', later: 'Scheduled further ahead.', 'Undated follow-up': 'Connected, but the notes hold no outreach date, so a due date cannot be worked out. Log an activity to fix that.' }
 </script>
 <template>
-  <Workspace title="Follow-ups" :sub="`${fmtNum(total)} leads to follow up with`" :drill="false">
+  <Workspace :assignable="false" title="Follow-ups" :sub="`${fmtNum(total)} leads to follow up with`" :drill="false">
     <el-segmented v-model="tab" :options="TABS.map(([value, label]) => ({ value, label }))" aria-label="When"><template #default="{ item }">{{ item.label }} <span class="num faint">{{ fmtNum(buckets[item.value].length) }}</span></template></el-segmented>
     <p class="muted">{{ HELP[tab] }}</p>
     <LeadTable v-if="buckets[tab].length" :key="tab" :leads="buckets[tab]" local :columns="['company', 'contact1', 'linkedin1', 'nextFollowUp', 'status', 'connection', 'owner', 'lastActivity', 'notes']" />

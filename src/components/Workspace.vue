@@ -8,7 +8,7 @@ import { useSession } from '../stores/session.js'
 import { fmtNum } from '../lib/metrics.js'
 import FilterPanel from './FilterPanel.vue'
 import DrillBar from './DrillBar.vue'
-defineProps({ title: { type: String, required: true }, sub: { type: String, default: '' }, drill: { type: Boolean, default: true } })
+defineProps({ title: { type: String, required: true }, sub: { type: String, default: '' }, drill: { type: Boolean, default: true }, assignable: { type: Boolean, default: true } })
 const x = useExplore(), data = useData(), ui = useUi(), session = useSession()
 const wide = ref(true)
 const mq = matchMedia('(min-width: 1180px)')
@@ -47,7 +47,7 @@ async function manage(cmd, v) {
             </div>
             <button class="link small" style="padding: 8px 6px 2px" @click="manage('new')">+ Save current view</button>
           </el-popover>
-          <el-button v-if="data.leads.length" :disabled="!x.visible.length" @click="assign"><el-icon><IUser /></el-icon><span>Assign {{ x.active ? `these ${fmtNum(x.visible.length)}` : 'all' }}</span></el-button>
+          <el-button v-if="assignable && data.leads.length" :disabled="!x.visible.length" @click="assign"><el-icon><IUser /></el-icon><span>Assign {{ x.active ? `these ${fmtNum(x.visible.length)}` : 'all' }}</span></el-button>
           <span class="grow" />
           <slot name="tools" />
         </div>
@@ -68,7 +68,7 @@ async function manage(cmd, v) {
 .ws.open { display: grid; grid-template-columns: minmax(0, 1fr) 300px; }
 .panel { position: sticky; top: var(--top-h, 60px); height: calc(100vh - var(--top-h, 60px)); border-left: 1px solid var(--line); background: var(--surface-2); padding: 0 16px 40px; }
 .ph { position: sticky; top: 0; background: var(--surface-2); padding: 14px 0 8px; z-index: 2; }
-.q { width: min(300px, 100%); }
+.q { width: min(240px, 100%); }
 .el-button.on { background: var(--accent-soft); border-color: var(--accent-line); color: var(--accent-ink); }
 .chip { display: inline-flex; align-items: center; gap: 4px; background: var(--accent-soft); color: var(--accent-ink); border-radius: 8px; padding: 3px 4px 3px 10px; font-size: 12.5px; font-weight: 500; max-width: 420px; }
 .chip.ex { background: var(--rose-bg); color: var(--rose-ink); }

@@ -32,7 +32,7 @@ const COLS = ['company', 'contact1', 'status', 'nextFollowUp', 'nextAction', 'se
 </script>
 <template>
   <div v-if="!p" class="page"><div class="card"><EmptyState icon="Avatar" title="Person not found"><el-button @click="router.push('/team')">Back to team</el-button></EmptyState></div></div>
-  <Workspace v-else :title="p.name" :sub="[p.role, p.email, p.active ? '' : 'Deactivated', p.dailyTarget ? `${s.today} of ${p.dailyTarget} today` : ''].filter(Boolean).join(' · ')">
+  <Workspace v-else :assignable="false" :title="p.name" :sub="[p.role, p.email, p.active ? '' : 'Deactivated', p.dailyTarget ? `${s.today} of ${p.dailyTarget} today` : ''].filter(Boolean).join(' · ')">
     <template #actions><div class="row"><PersonAvatar :id="p.id" :size="40" /><el-button @click="all">Open their leads</el-button></div></template>
     <div class="kpis"><KpiCard v-for="k in cards" :key="k.key" :kpi="k" /></div>
     <div class="grid"><ChartCard class="c7" title="Funnel" sub="Leads that reached each stage or went further" :build="oF" :rows="fun" :height="290" empty="No leads assigned yet" empty-text="Assign some from the Leads page." /><ChartCard class="c5" title="Status" sub="Current status of assigned leads" :build="oS" :rows="st" :height="Math.max(140, st.length * 30)" /></div>
