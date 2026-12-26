@@ -6,7 +6,9 @@ export const SECTIONS = [
   { key: 'toc', label: 'Contents' },
   { key: 'insights', label: 'Insights' },
   { key: 'kpis', label: 'Key figures' },
-  { key: 'funnel', label: 'Funnel' },
+  { key: 'funnel', label: 'Pipeline' },
+  { key: 'flow', label: 'Lead flow' },
+  { key: 'trend', label: 'Weekly outreach' },
   { key: 'status', label: 'Status' },
   { key: 'segments', label: 'Segments compared' },
   { key: 'segmentTable', label: 'Segment table' },
@@ -25,9 +27,10 @@ export const SECTION_LABEL = Object.fromEntries(SECTIONS.map((s) => [s.key, s.la
 
 const base = { subtitle: '', orientation: 'portrait', breakdown: 'sector', appendix: '', rowLimit: 200, useCurrent: true, filter: emptyFilter(), path: [] }
 export const TEMPLATES = [
-  { ...base, id: 'executive', name: 'Executive Summary', title: 'Executive Summary', about: 'The whole pipeline on a few pages.', icon: 'DataBoard', sections: ['cover', 'insights', 'kpis', 'funnel', 'status', 'segments', 'activity'] },
+  { ...base, id: 'executive', name: 'Executive Summary', title: 'Executive Summary', about: 'The whole pipeline on a few pages.', icon: 'DataBoard', sections: ['cover', 'kpis', 'funnel', 'status', 'insights', 'flow', 'sectors', 'trend'] },
   { ...base, id: 'segments', name: 'Segment Performance', title: 'Segment Performance', about: 'How each tab is doing, with a page for each.', icon: 'Files', breakdown: 'sector', appendix: 'segment', sections: ['cover', 'toc', 'kpis', 'segments', 'segmentTable', 'sectors'] },
   { ...base, id: 'team', name: 'Team Performance', title: 'Team Performance', about: 'Results and workload, with a page for each person.', icon: 'Coordinate', breakdown: 'owner', appendix: 'owner', sections: ['cover', 'toc', 'kpis', 'team', 'workload', 'insights'] },
   { ...base, id: 'followups', name: 'Follow-up Action List', title: 'Follow-up Action List', about: 'Who to contact next, most overdue first.', icon: 'AlarmClock', orientation: 'landscape', rowLimit: 500, sections: ['followups', 'tasks'] },
+  { ...base, id: 'contacts', name: 'Contact List', title: 'Contact List', about: 'Everyone in your filters, with LinkedIn, status and last activity.', icon: 'User', orientation: 'landscape', rowLimit: 1500, sections: ['leads'] },
   { ...base, id: 'custom', name: 'Custom', title: 'Lead Report', about: 'Choose the sections, order and filters yourself.', icon: 'Operation', sections: ['cover', 'kpis', 'funnel', 'breakdown', 'leads'] }
 ]

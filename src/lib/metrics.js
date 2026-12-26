@@ -1,6 +1,6 @@
 import { STAGES, STAGE_VALUES, STATUSES, STATUS_BY_VALUE } from './constants.js'
 import { addDays, addMonths, diffDays, endOfMonth, fmtDate, startOfMonth, startOfWeek, today } from './dates.js'
-import { countBy, hasValue, matchConds, uniqueCompanies } from './dims.js'
+import { countBy, DIMS, dimText, hasValue, matchConds, PROGRESS, uniqueCompanies } from './dims.js'
 
 export const pct = (n, d) => (d ? Math.round((n / d) * 1000) / 10 : 0)
 export const fmtPct = (n, d) => (d ? `${pct(n, d)}%` : '–')
@@ -96,6 +96,39 @@ export function personStats(leads, tasks, person, now = today()) {
     lateTasks: tasks.filter((t) => t.ownerId === person.id && !t.done && t.due && t.due < now).length,
     companies: uniqueCompanies(own)
   }
+}
+
+/** Leads per bucket, split by how far each lead has got. The parts always add up to the total. */
+export function progressMix(leads, dim, ctx, { ordered = false, includeEmpty = true } = {}) {
+  const mix = new Map()
+  for (const l of leads) {
+    const v = DIMS[dim].get(l), at = Math.max(0, l.stage - 1)
+    for (const k of Array.isArray(v) ? (v.length ? v : ['']) : [v]) { if (!mix.has(k)) mix.set(k, PROGRESS.map(() => 0)); mix.get(k)[at]++ }
+  }
+  return countBy(leads, dim, ctx, { ordered, includeEmpty }).map((r) => ({ ...r, mix: mix.get(r.value) ?? PROGRESS.map(() => 0), conds: [cond(dim, r.value)] }))
+}
+
+/** Where leads come from, how far they got, and what they need now. */
+export function leadFlow(leads, ctx) {
+  const steps = ['segment', 'progress', 'nextAction']
+  const nodes = steps.flatMap((dim, depth) => countBy(leads, dim, ctx, { ordered: true }).map((r) => ({ id: `${dim}:${r.value}`, dim, depth, value: r.value, label: r.label, count: r.count, conds: [cond(dim, r.value)] })))
+  const links = new Map()
+  for (const l of leads) for (const [a, b] of [[0, 1], [1, 2]]) {
+    const va = DIMS[steps[a]].get(l), vb = DIMS[steps[b]].get(l), k = `${steps[a]}:${va}|${steps[b]}:${vb}`
+    if (!links.has(k)) links.set(k, { source: `${steps[a]}:${va}`, target: `${steps[b]}:${vb}`, count: 0, conds: [cond(steps[a], va), cond(steps[b], vb)], label: `${dimText(steps[a], va, ctx)} to ${dimText(steps[b], vb, ctx)}` })
+    links.get(k).count++
+  }
+  return { nodes, links: [...links.values()] }
+}
+
+/** Real dated outreach per week. Starts at the first week with activity, at most half a year back. */
+export function weeklyTrend(leads, now = today(), weeks = 26) {
+  const first = new Map(), active = new Map(), bump = (m, k) => m.set(k, (m.get(k) ?? 0) + 1)
+  for (const l of leads) { const f = DIMS.firstWeek.get(l); if (f) bump(first, f); for (const w of DIMS.week.get(l)) bump(active, w) }
+  const end = startOfWeek(now), all = Array.from({ length: weeks }, (_, i) => addDays(end, -7 * (weeks - 1 - i)))
+  const from = all.findIndex((w) => active.get(w) || first.get(w))
+  if (from < 0) return []
+  return all.slice(Math.min(from, weeks - 4)).map((w) => ({ week: w, active: active.get(w) ?? 0, first: first.get(w) ?? 0 }))
 }
 
 export function sectorTree(leads, ctx, limit = 40) {

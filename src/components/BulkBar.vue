@@ -39,6 +39,6 @@ async function del() {
   </Transition>
 </template>
 <style scoped>
-.bulk { position: sticky; bottom: 20px; z-index: 15; align-self: center; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow-2); padding: 9px 14px; max-width: 100%; }
+.bulk { position: sticky; bottom: 20px; z-index: 15; align-self: center; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--pop); backdrop-filter: blur(28px) saturate(1.6); border: 1px solid var(--line-strong); border-radius: 14px; box-shadow: var(--shadow-2); padding: 9px 14px; max-width: 100%; }
 .sep { width: 1px; height: 20px; background: var(--line); }
 </style>

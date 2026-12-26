@@ -66,9 +66,9 @@ onBeforeUnmount(() => removeEventListener('keydown', keys))
 </template>
 
 <style scoped>
-.shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns 200ms; }
-.shell.slim { grid-template-columns: 68px minmax(0, 1fr); }
-.side { position: sticky; top: 0; height: 100vh; }
+.shell { display: grid; grid-template-columns: 264px minmax(0, 1fr); min-height: 100vh; transition: grid-template-columns 200ms; }
+.shell.slim { grid-template-columns: 82px minmax(0, 1fr); }
+.side { position: sticky; top: 12px; height: calc(100vh - 24px); margin: 12px 0 12px 12px; border: 1px solid var(--glass-line); border-radius: 22px; box-shadow: var(--shadow-1); }
 .body { min-width: 0; display: flex; flex-direction: column; }
 main { flex: 1; min-width: 0; outline: none; }
 .skip { position: fixed; left: 12px; top: -60px; z-index: 10000; background: var(--accent); color: var(--on-accent); padding: 8px 14px; border-radius: 8px; }

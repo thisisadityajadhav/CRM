@@ -28,13 +28,15 @@ const onLeads = computed(() => route.name === 'leads')
 const scoped = computed(() => data.segments.some((s) => only('segment', s.id)) || only('owner', '') || (ui.prefs.meId && only('owner', ui.prefs.meId)) || x.activeView)
 
 function leads(facets) { x.show(facets); router.push('/leads'); emit('go') }
+/** Coming from a drill-down elsewhere, the list keeps it. A second click shows everything. */
+function all() { if (route.name !== 'leads' && x.path.length) go('/leads'); else leads({}) }
 function go(path) { router.push(path); emit('go') }
 function mine() { if (ui.prefs.meId) leads({ owner: { in: [ui.prefs.meId], ex: [] } }); else go('/team') }
 function openView(v) { x.applyView(v); router.push('/leads'); emit('go') }
 
 const main = computed(() => [
   { label: 'Home', icon: 'IHouse', on: route.name === 'home', act: () => go('/') },
-  { label: 'All Leads', icon: 'ICollection', on: onLeads.value && !scoped.value, n: data.leads.length, act: () => leads({}) },
+  { label: 'All Leads', icon: 'ICollection', on: onLeads.value && !scoped.value, n: data.leads.length, act: all },
   { label: 'My leads', icon: 'IUser', on: onLeads.value && !!ui.prefs.meId && only('owner', ui.prefs.meId), n: ui.prefs.meId ? total.value.mine : null, act: mine },
   { label: 'Unassigned', icon: 'IHelp', on: onLeads.value && only('owner', ''), n: total.value.unassigned, act: () => leads({ owner: { in: [''], ex: [] } }) }
 ])
@@ -83,16 +85,16 @@ async function assignTab(id) { if (await session.requestEdit()) ui.assign = { sc
 </template>
 
 <style scoped>
-.nav { display: flex; flex-direction: column; background: var(--surface-2); border-right: 1px solid var(--line); padding: 0 12px 12px; height: 100%; }
+.nav { display: flex; flex-direction: column; background: var(--glass); padding: 0 12px 12px; height: 100%; }
 .brand { height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 6px; flex: none; }
 .name { font: 700 16px/1 var(--head); letter-spacing: -0.02em; line-height: 1.4; }
 .items { flex: 1; margin: 0 -12px; padding: 4px 12px; overflow-x: hidden; }
 .group + .group { margin-top: 18px; }
 .title { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 0 10px 6px; }
 .line { position: relative; }
-.item { width: 100%; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 8px; color: var(--ink-2); font-weight: 500; font-size: 13.5px; transition: background var(--ease), color var(--ease); }
+.item { width: 100%; display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 11px; border-radius: 11px; color: var(--ink-2); font-weight: 500; font-size: 13.5px; transition: background var(--ease), color var(--ease); }
 .item:hover { background: var(--hover); color: var(--ink); }
-.item.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+.item.on { background: var(--field-on); color: var(--accent-ink); font-weight: 600; box-shadow: var(--shadow-1); }
 .n { font-size: 12px; color: var(--ink-3); font-weight: 500; transition: opacity var(--ease); }
 .on .n { color: inherit; }
 .n.hot { background: var(--rose-bg); color: var(--rose-ink); border-radius: 99px; padding: 1px 7px; font-weight: 600; }

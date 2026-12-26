@@ -54,7 +54,7 @@ function move(d) { const n = results.value.length; if (!n) return; at.value = (a
 </template>
 <style scoped>
 .veil { position: fixed; inset: 0; z-index: 3500; background: rgb(15 18 32 / 0.38); backdrop-filter: blur(2px); padding: 12vh 16px 0; }
-.box { max-width: 600px; margin: 0 auto; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-2); overflow: hidden; }
+.box { max-width: 600px; margin: 0 auto; background: var(--pop); backdrop-filter: blur(28px) saturate(1.6); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow-2); overflow: hidden; }
 .in { padding: 0 16px; border-bottom: 1px solid var(--line); gap: 12px; } input { flex: 1; height: 54px; border: 0; outline: 0 !important; background: none; font: 500 16px var(--body); color: var(--ink); min-width: 0; } input::placeholder { color: var(--ink-3); }
 .res { max-height: 46vh; padding: 8px; } .r { padding: 9px 12px; border-radius: 9px; gap: 12px; cursor: pointer; } .r.on { background: var(--accent-soft); } .r .strong { font-weight: 550; flex: 0 1 auto; }
 </style>

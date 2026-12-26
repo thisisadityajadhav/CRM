@@ -17,6 +17,7 @@ import EmptyState from '../components/EmptyState.vue'
 const data = useData(), ui = useUi(), x = useExplore(), session = useSession(), route = useRoute(), router = useRouter()
 const as = computed({ get: () => ({ board: 'board', calendar: 'calendar' })[route.query.as] ?? 'table', set: (v) => router.replace({ query: v === 'table' ? {} : { as: v } }) })
 const title = computed(() => {
+  if (x.path.length) return x.path.at(-1).label
   const v = data.views.find((k) => k.id === x.activeView)
   if (v) return v.name
   const seg = x.filter.facets.segment?.in ?? [], own = x.filter.facets.owner?.in ?? []
@@ -28,9 +29,9 @@ const tasks = computed(() => { const ids = new Set(x.visible.map((l) => l.id)); 
 watch(as, () => { x.selected = new Set() })
 </script>
 <template>
-  <Workspace :title="title" :sub="`${fmtNum(x.visible.length)} lead${x.visible.length === 1 ? '' : 's'}, ${fmtNum(uniqueCompanies(x.visible))} unique companies`" :drill="false">
-    <template #actions><div class="row wrap"><el-segmented v-model="as" :options="[{ label: 'Table', value: 'table' }, { label: 'Board', value: 'board' }, { label: 'Calendar', value: 'calendar' }]" aria-label="View as" /></div></template>
-    <template #tools><ColumnChooser v-if="as === 'table'" /><el-button v-if="session.mode === 'edit' && data.leads.length" @click="ui.exporter = { scope: x.selected.size ? 'selected' : 'view' }"><el-icon><IDownload /></el-icon><span>Export</span></el-button></template>
+  <Workspace :title="title" :sub="`${fmtNum(x.visible.length)} lead${x.visible.length === 1 ? '' : 's'}, ${fmtNum(uniqueCompanies(x.visible))} unique companies`" buckets>
+    <template #actions><div class="row wrap"><ColumnChooser v-if="as === 'table'" /><el-segmented v-model="as" :options="[{ label: 'Table', value: 'table' }, { label: 'Board', value: 'board' }, { label: 'Calendar', value: 'calendar' }]" aria-label="View as" /></div></template>
+    <template #tools><el-button v-if="session.mode === 'edit' && data.leads.length" @click="ui.exporter = { scope: x.selected.size ? 'selected' : 'view' }"><el-icon><IDownload /></el-icon><span>Export</span></el-button></template>
     <div v-if="!data.leads.length" class="card"><EmptyState icon="UploadFilled" title="No leads yet" text="Upload your Excel workbook and its tabs become segments here."><el-button type="primary" @click="router.push('/import')">Upload workbook</el-button></EmptyState></div>
     <LeadTable v-else-if="as === 'table'" :leads="x.visible" selectable />
     <LeadBoard v-else-if="as === 'board'" :leads="x.visible" />

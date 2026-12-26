@@ -151,7 +151,8 @@ export function compile(filter, path = [], now = today()) {
     tests.push(['date', (l) => testDate(RULE_FIELDS[d.field].get(l), d.op, d.a, d.b, now)])
   }
   if (activeRules(filter.advanced).length) tests.push(['advanced', (l) => testGroup(l, filter.advanced, now)])
-  if (path.length) tests.push(['drill', (l) => path.every((c) => matchConds(l, c.conds))])
+  // A level on one dimension counts as that filter, so its list still offers the alternatives.
+  for (const c of path) tests.push([c.conds.length === 1 ? c.conds[0].dim : 'drill', (l) => matchConds(l, c.conds)])
   return tests
 }
 export function applyFilter(leads, filter, path = [], now = today()) {
@@ -170,7 +171,7 @@ export function facetCounts(leads, filter, path = [], now = today()) {
     let failed = null, many = false
     for (const [key, t] of tests) {
       if (!t(l)) {
-        if (failed) { many = true; break }
+        if (failed && failed !== key) { many = true; break }
         failed = key
       }
     }
@@ -236,8 +237,17 @@ export function chips(filter, ctx) {
   }
   return out
 }
+/** What a filter list shows as picked: its own choices, or the drill-down level on that dimension. */
+export function pickedFacet(filter, path, dim) {
+  const own = filter.facets?.[dim]
+  if (own?.in?.length) return own
+  const level = path.filter((c) => c.conds.length === 1 && c.conds[0].dim === dim).map((c) => c.conds[0].value)
+  return level.length ? { in: level, ex: own?.ex ?? [] } : own
+}
+/** Drill-down levels that stay once `dim` is chosen in a filter: the new choice replaces the old level. */
+export const pathWithout = (path, dim) => path.filter((c) => !(c.conds.length === 1 && c.conds[0].dim === dim))
 export const describeFilter = (filter, path, ctx) => [
-  ...path.map((c) => `Drill-down: ${c.label}`), ...chips(filter, ctx).map((c) => c.label)
+  ...path.map((c) => `${c.conds.length === 1 ? DIMS[c.conds[0].dim].label : 'Drill-down'}: ${c.label}`), ...chips(filter, ctx).map((c) => c.label)
 ]
 export const isFiltered = (filter, path = []) => compile(filter, path).length > 0
 

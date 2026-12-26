@@ -1,5 +1,5 @@
 import { CONNECTIONS, NEXT_ACTIONS, NEXT_ACTION_VALUES, CONNECTION_VALUES, ROLE_GROUPS, STAGE_VALUES, STATUS_VALUES, STATUS_BY_VALUE } from './constants.js'
-import { fmtDate, fmtMonth } from './dates.js'
+import { fmtDate, fmtMonth, startOfWeek } from './dates.js'
 
 /**
  * Dimensions are the single definition of "what belongs to this bucket". Charts count with them,
@@ -13,6 +13,9 @@ const byList = (list) => (a, b) => {
   return (x < 0 ? 999 : x) - (y < 0 ? 999 : y)
 }
 const SIGNALS = ['Overdue', 'Due today', 'Due in 7 days', 'Undated follow-up', 'Active today', 'Working', 'Open', 'On track', 'Closed']
+
+/** How far a lead has got: exactly one value each, unlike the cumulative funnel stages. */
+export const PROGRESS = ['Not contacted yet', 'Contacted', 'Connected', 'Followed up', 'Replied', 'Converted']
 
 export const DIMS = {
   segment: {
@@ -47,7 +50,10 @@ export const DIMS = {
     empty: 'No activity date', text: (v) => fmtMonth(v), sort: (a, b) => (a < b ? -1 : a > b ? 1 : 0)
   },
   day: { label: 'Activity day', plural: 'days', icon: 'Calendar', get: (l) => l.activityDays, multi: true, hidden: true, empty: 'No activity date', text: (v) => fmtDate(v) },
-  stage: { label: 'Funnel stage', plural: 'stages', icon: 'Filter', get: (l) => l.stages, multi: true, sort: byList(STAGE_VALUES) },
+  week: { label: 'Active in week of', plural: 'weeks', get: (l) => [...new Set(l.activityDays.map(startOfWeek))], multi: true, hidden: true, empty: 'No activity date', text: (v) => fmtDate(v) },
+  firstWeek: { label: 'First contacted in week of', plural: 'weeks', get: (l) => (l.touches[0]?.date ? startOfWeek(l.touches[0].date) : ''), hidden: true, empty: 'No activity date', text: (v) => fmtDate(v) },
+  progress: { label: 'Progress', plural: 'steps', hidden: true, get: (l) => PROGRESS[Math.max(0, l.stage - 1)], sort: byList(PROGRESS) },
+  stage: { label: 'Reached', plural: 'stages', icon: 'Filter', get: (l) => l.stages, multi: true, sort: byList(STAGE_VALUES) },
   signal: { label: 'Timing', plural: 'signals', icon: 'AlarmClock', get: (l) => l.signals, multi: true, sort: byList(SIGNALS) }
 }
 for (const [key, d] of Object.entries(DIMS)) d.key = key

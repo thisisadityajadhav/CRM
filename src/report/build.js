@@ -3,7 +3,7 @@ import * as C from '../lib/chartOptions.js'
 import { fmtDate, fmtDateTime } from '../lib/dates.js'
 import { countBy, DIMS, uniqueCompanies } from '../lib/dims.js'
 import { safeUrl, isLinkedIn } from '../lib/derive.js'
-import { fmtNum, fmtPct, funnel, heatmap, insights, kpis, personStats, sectorTree, segmentComparison, statusRows } from '../lib/metrics.js'
+import { fmtNum, fmtPct, funnel, heatmap, insights, kpis, leadFlow, personStats, progressMix, segmentComparison, statusRows, weeklyTrend } from '../lib/metrics.js'
 import { NEXT_ACTIONS, STATUS_BY_VALUE } from '../lib/constants.js'
 import { SECTION_LABEL } from './templates.js'
 
@@ -31,7 +31,21 @@ const UNSUPPORTED = /[^\u0009\u000a\u000d\u0020-\u024f\u0370-\u03ff\u0400-\u045f
 export const clean = (v) => String(v ?? '').normalize('NFC').replace(/[\u{1f000}-\u{1faff}\u2600-\u27bf\ufe0f\u200b-\u200d]/gu, (c) => (c === '\u2713' ? c : '')).replace(UNSUPPORTED, '?').replace(/\s+/g, ' ').trim()
 /** A single very long word would push a table past the page edge, so give it places to break. */
 const soft = (v, n = 22) => clean(v).replace(new RegExp(`\\S{${n},}`, 'g'), (w) => w.match(new RegExp(`.{1,${n - 4}}`, 'g')).join('\u200b')).replace(/\u200b/g, ' ')
+/** One line that is sure to fit `width` points, shortened with an ellipsis when it is too long. */
+const line = (v, width, { size = 9.5, bold = false, ...rest } = {}) => {
+  const t = clean(v), w = (x) => { let n = 0; for (const ch of x) n += WIDTHS[ch.codePointAt(0) - 32] ?? 760; return (n / 1000) * size * (bold ? 1.06 : 1.01) }
+  let out = t
+  if (w(t) > width) { out = t; while (out && w(out + '…') > width) out = out.slice(0, -1); out = out.trimEnd() + '…' }
+  return { text: out, noWrap: true, fontSize: size, bold, ...rest }
+}
 const cut = (s, n) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s)
+
+/** Soft light over deep indigo, as vector gradients. */
+const coverArt = (w, h) => {
+  const glow = (id, c, o) => `<radialGradient id="${id}"><stop offset="0" stop-color="${c}" stop-opacity="${o}"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`
+  const spot = (id, x, y, r) => `<circle cx="${w * x}" cy="${h * y}" r="${r}" fill="url(#${id})"/>`
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#141a3f"/><stop offset="1" stop-color="#2a2480"/></linearGradient>${glow('g1', '#6d63ff', 0.75)}${glow('g2', '#22b8d6', 0.55)}${glow('g3', '#d65fb0', 0.45)}</defs><rect width="${w}" height="${h}" fill="url(#b)"/>${spot('g1', 0.86, 0.2, h * 0.75)}${spot('g2', 0.98, 0.86, h * 0.6)}${spot('g3', 0.52, 0.02, h * 0.5)}</svg>`
+}
 
 /** Draw a chart as vector SVG: sharp at any zoom, with no canvas involved. */
 function chart(option, width, height) {
@@ -90,6 +104,11 @@ export function buildReport({ template: t, leads, people, segments, tasks, setti
     if (!url) return name ? { text: name } : ''
     return { text: [name ? `${name}  ` : '', { text: isLinkedIn(url) ? 'LinkedIn' : 'Source', link: url, color: ACCENT, decoration: 'underline', decorationColor: '#b9b5f5' }] }
   }
+  const people2 = (l) => {
+    const one = (n, u) => { const url = safeUrl(u); return n || url ? { text: soft(n) || 'LinkedIn', ...(url ? { link: url, color: ACCENT } : {}) } : null }
+    const list = [one(l.contact1, l.linkedin1), one(l.contact2, l.linkedin2)].filter(Boolean)
+    return list.length ? { stack: list } : ''
+  }
   const company = (l, extra) => ({ stack: [{ text: soft(l.company) || 'Unnamed company', bold: true }, ...(extra ? [{ text: extra, color: INK3, fontSize: 7.5 }] : [])] })
   const owner = (l) => ctx.people.get(l.ownerId)?.name ?? { text: 'Unassigned', color: INK3 }
   const due = (l) => (l.nextFollowUp ? { text: [fmtDate(l.nextFollowUp), l.daysOverdue ? { text: `\n${l.daysOverdue} ${l.daysOverdue === 1 ? 'day' : 'days'} late`, color: TONES.rose, bold: true, fontSize: 7.5 } : ''] } : '')
@@ -101,6 +120,7 @@ export function buildReport({ template: t, leads, people, segments, tasks, setti
     return { table: { widths: Array(per).fill('*'), body, dontBreakRows: true }, layout: { hLineWidth: () => 0.7, vLineWidth: () => 0.7, hLineColor: () => LINE, vLineColor: () => LINE, paddingLeft: () => 9, paddingRight: () => 6, paddingTop: () => 7, paddingBottom: () => 7 } }
   }
   const bars = (rows, dim, w = W) => chart(C.barsOption(rows, T, { pdf: true, total: leads.length, dim }), w, Math.max(60, rows.length * 19 + 6))
+  const mixed = (rows) => chart(C.progressOption(rows, T, { pdf: true }), W, rows.length * 17 + 34)
   const topNote = (all, n, noun) => (all.length > n ? `Largest ${n} of ${fmtNum(all.length)} ${noun}` : `${fmtNum(all.length)} ${noun}`)
 
   /* ---------- sections ---------- */
@@ -112,17 +132,19 @@ export function buildReport({ template: t, leads, people, segments, tasks, setti
       return block('insights', 'Calculated from the leads in this report', facts.length ? [{ stack: facts.map((f) => ({ columns: [{ width: 14, canvas: [{ type: 'ellipse', x: 4, y: 6, r1: 2.6, r2: 2.6, color: dot[f.tone] }] }, { width: '*', text: clean(f.text) }], margin: [0, 0, 0, 7] })) }] : [none('There is not enough data here to say anything useful.')])
     },
     kpis: () => block('kpis', null, [kpiGrid(kpis(leads, now))]),
-    funnel: () => block('funnel', 'Leads that reached each stage or went further', [chart(C.funnelOption(funnel(leads), T, { pdf: true }), W, 190)]),
+    funnel: () => block('funnel', 'Leads that reached each stage. Percentages compare with the stage before', [chart(C.pipelineOption(funnel(leads), T, { pdf: true }), W, wide ? 190 : 170)]),
     status: () => { const r = statusRows(leads); return block('status', 'Where every lead stands', r.length ? [chart(C.donutOption(r, T, { pdf: true }), Math.min(W, 520), 190)] : [none('No leads in this report.')]) },
-    segments: () => { const r = segmentComparison(leads, ctx); return block('segments', 'Leads that reached each stage, by tab', r.length ? [chart(C.segmentOption(r, T, { pdf: true }), W, 215)] : [none('No leads in this report.')]) },
+    segments: () => { const r = segmentComparison(leads, ctx); return block('segments', 'Share of each tab that reached a stage, with the number of leads', r.length ? [chart(C.matrixOption(r, T, { pdf: true }), W, r.length * 34 + 28)] : [none('No leads in this report.')]) },
     segmentTable: () => {
       const r = segmentComparison(leads, ctx)
       return block('segmentTable', null, [table([{ h: 'Segment', w: '*' }, ...['Leads', 'Companies', 'Contacted', 'Connected', 'Converted', 'Overdue'].map((h) => ({ h, w: 'auto', r: true }))],
         r.map((s) => [{ text: s.label, bold: true }, fmtNum(s.count), fmtNum(s.companies), `${fmtNum(s.stages.Contacted)} (${fmtPct(s.stages.Contacted, s.count)})`, `${fmtNum(s.stages.Connected)} (${fmtPct(s.stages.Connected, s.stages.Contacted)})`, fmtNum(s.stages.Converted), fmtNum(s.overdue)])),
       { text: 'Contacted is a share of leads. Connected is a share of contacted leads.', color: INK3, fontSize: 7.5, margin: [0, 6, 0, 0] }])
     },
-    sectors: () => { const r = sectorTree(leads, ctx, 24); return block('sectors', `Size shows leads, deeper colour shows a higher share contacted. ${topNote(Array(r.total), r.rows.length, 'sectors')}`, r.rows.length ? [chart(C.treemapOption(tidy(r.rows), T, { pdf: true }), W, 235)] : [none('No sectors in this report.')]) },
-    breakdown: () => { const d = DIMS[t.breakdown] ? t.breakdown : 'sector', all = tidy(countBy(leads, d, ctx, { ordered: ['segment', 'status', 'month'].includes(d) })), r = all.slice(0, 20); return block('breakdown', topNote(all, r.length, DIMS[d].plural), r.length ? [bars(r, d)] : [none('No leads in this report.')], `Leads by ${DIMS[d].label.toLowerCase()}`) },
+    sectors: () => { const all = tidy(progressMix(leads, 'sector', ctx)), r = all.slice(0, 18); return block('sectors', `How far each sector has got. ${topNote(all, r.length, 'sectors')}`, r.length ? [mixed(r)] : [none('No sectors in this report.')]) },
+    breakdown: () => { const d = DIMS[t.breakdown] ? t.breakdown : 'sector', all = tidy(progressMix(leads, d, ctx, { ordered: ['segment', 'status', 'month'].includes(d) })), r = all.slice(0, 18); return block('breakdown', topNote(all, r.length, DIMS[d].plural), r.length ? [mixed(r)] : [none('No leads in this report.')], `Leads by ${DIMS[d].label.toLowerCase()}`) },
+    flow: () => { const f = leadFlow(leads, ctx); return block('flow', 'From segment, to progress so far, to the next action', leads.length ? [chart(C.flowOption({ ...f, nodes: tidy(f.nodes) }, T, { pdf: true }), W, wide ? 270 : 290)] : [none('No leads in this report.')]) },
+    trend: () => { const r = weeklyTrend(leads, now); return block('trend', 'Leads per week, from dated notes and logged activity', r.length > 1 ? [chart(C.trendOption(r, T, { pdf: true }), W, 180)] : [none('Not enough dated activity to show a trend.')]) },
     activity: () => { const h = heatmap(leads, now); return block('activity', `Leads with dated activity per day, ${fmtDate(h.start)} to ${fmtDate(h.end)}`, h.data.length ? [chart(C.heatmapOption(h, T, { pdf: true }), W, wide ? 130 : 105)] : [none('No dated activity in this report.')]) },
     team: () => block('team', 'Ranked by conversions, then replies, then connections', team.length ? [table([{ h: 'Person', w: '*' }, ...['Leads', 'Open', 'Contacted', 'Connected', 'Replied', 'Converted', 'Overdue', 'Active, 7 days'].map((h) => ({ h, w: 'auto', r: true }))],
       team.slice(0, 30).map((s) => [{ text: ctx.people.get(s.person.id).name, bold: true }, fmtNum(s.total), fmtNum(s.open), fmtNum(s.contacted), fmtNum(s.connected), fmtNum(s.replied), fmtNum(s.converted), { text: fmtNum(s.overdue), color: s.overdue ? TONES.rose : INK }, fmtNum(s.last7)]))] : [none('Nobody owns a lead in this report yet.')]),
@@ -144,7 +166,7 @@ export function buildReport({ template: t, leads, people, segments, tasks, setti
     },
     leads: () => {
       const { rows, note } = limited(leads)
-      return [heading('Lead list', note, { id: 's-leads' }), rows.length ? { ...table([{ h: 'Company', w: '*' }, { h: 'Contact', w: wide ? 140 : 108 }, ...(wide ? [{ h: 'Designation', w: 110 }] : []), { h: 'Status', w: wide ? 84 : 68 }, { h: 'Next action', w: wide ? 84 : 72 }, { h: 'Owner', w: wide ? 86 : 66 }], rows.map((l) => [company(l, [ctx.segments.get(l.segmentId)?.label, soft(l.sector)].filter(Boolean).join(' · ')), contact(l), ...(wide ? [soft(l.designation)] : []), status(l), action(l), owner(l)])), margin: [0, 0, 0, 26] } : { ...none('No leads in this report.'), margin: [0, 0, 0, 26] }]
+      return [heading('Lead list', `${note}. Names open LinkedIn`, { id: 's-leads' }), rows.length ? { ...table([{ h: 'Company', w: '*' }, { h: 'Contact', w: wide ? 136 : 118 }, ...(wide ? [{ h: 'Designation', w: 96 }] : []), { h: 'Status', w: wide ? 82 : 68 }, { h: 'Last activity', w: wide ? 62 : 58 }, { h: 'Next action', w: wide ? 78 : 70 }, ...(wide ? [{ h: 'Owner', w: 70 }] : [])], rows.map((l) => [company(l, [ctx.segments.get(l.segmentId)?.label, soft(l.sector)].filter(Boolean).join(', ')), people2(l), ...(wide ? [soft(l.designation)] : []), status(l), l.lastActivity ? fmtDate(l.lastActivity) : '', action(l), ...(wide ? [owner(l)] : [])])), margin: [0, 0, 0, 26] } : { ...none('No leads in this report.'), margin: [0, 0, 0, 26] }]
     }
   }
 
@@ -155,15 +177,19 @@ export function buildReport({ template: t, leads, people, segments, tasks, setti
     return groups.map((g, i) => {
       const own = leads.filter((l) => (DIMS[dim].get(l) ?? '') === g.value)
       const top = [...own].filter((l) => !l.signals.includes('Closed')).sort((a, b) => (b.daysOverdue ?? -1) - (a.daysOverdue ?? -1) || b.stage - a.stage).slice(0, wide ? 3 : 12)
-      const half = (W - 24) / 2
+      const half = (W - 24) / 2, cw = W - 62 - (wide ? 180 : 112) - 222
       return {
         pageBreak: 'before', stack: [
           { text: `${DIMS[dim].label} ${i + 1} of ${groups.length}${all.length > LIMIT ? ` (largest ${LIMIT} of ${all.length})` : ''}`, color: INK3, fontSize: 8.5, margin: [0, 0, 0, 3] },
-          heading(g.label, `${fmtNum(own.length)} leads, ${fmtNum(uniqueCompanies(own))} unique companies`, { id: `a-${i}`, level: 2 }),
+          heading(line(g.label, W, { size: 15, bold: true }).text, `${fmtNum(own.length)} leads, ${fmtNum(uniqueCompanies(own))} unique companies`, { id: `a-${i}`, level: 2 }),
           kpiGrid(kpis(own, now).filter((k) => ['contacted', 'connected', 'converted', 'overdue'].includes(k.key))),
           { columns: [{ width: half, stack: [{ text: 'Funnel', style: 'h3' }, chart(C.funnelOption(funnel(own), T, { pdf: true }), half, 158)] }, { width: half, stack: [{ text: 'Status', style: 'h3' }, chart(C.barsOption(statusRows(own), T, { pdf: true, dim: 'status' }), half, 158)] }], columnGap: 24, margin: [0, 16, 0, 14] },
-          { text: 'Next to act on', style: 'h3' },
-          top.length ? table([{ h: 'Company', w: '*' }, { h: 'Contact', w: wide ? 170 : 125 }, { h: 'Status', w: 82 }, { h: 'Due', w: 72 }, { h: 'Next action', w: 82 }], top.map((l) => [{ text: cut(soft(l.company) || 'Unnamed company', wide ? 40 : 24), bold: true }, contact({ ...l, contact1: cut(l.contact1 || l.contact2 || '', 18) }), status(l), l.nextFollowUp ? { text: fmtDate(l.nextFollowUp), color: l.daysOverdue ? TONES.rose : INK } : '', action(l)])) : none('No open leads in this group.')
+          { text: [{ text: 'Next to act on' }, { text: '   Names open LinkedIn', bold: false, color: INK3, fontSize: 8 }], style: 'h3' },
+          top.length ? table([{ h: 'Company', w: cw }, { h: 'Contact', w: wide ? 180 : 112 }, { h: 'Status', w: 80 }, { h: 'Due', w: 62 }, { h: 'Next action', w: 80 }], top.map((l) => {
+            const url = safeUrl(l.linkedin1) || safeUrl(l.linkedin2), name = l.contact1 || l.contact2 || (url ? 'LinkedIn' : '')
+            // Every cell is one line, so a page holds exactly the rows it was planned for.
+            return [line(l.company || 'Unnamed company', cw, { bold: true }), name ? line(name, wide ? 180 : 112, url ? { link: url, color: ACCENT } : {}) : '', { ...line(STATUS_BY_VALUE[l.status]?.short ?? l.status, 80, { bold: true, size: 9 }), color: status(l).color }, l.nextFollowUp ? line(fmtDate(l.nextFollowUp), 62, { color: l.daysOverdue ? TONES.rose : INK }) : '', line(l.nextAction, 80, { size: 9, color: action(l).color })]
+          })) : none('No open leads in this group.')
         ]
       }
     })
@@ -178,7 +204,7 @@ export function buildReport({ template: t, leads, people, segments, tasks, setti
   const cover = () => ({
     stack: [
       { absolutePosition: { x: 56, y: 56 }, ...logo },
-      { absolutePosition: { x: 56, y: split - 128 }, table: { widths: [pw - 112], heights: [104], body: [[{ stack: [{ text: cut(title, 70), font: 'Jakarta', bold: true, fontSize: title.length > 34 ? 26 : 34, color: '#ffffff', lineHeight: 1.1 }, { text: cut(clean(t.subtitle) || brand, 110), color: '#c3c8e4', fontSize: 12.5, margin: [0, 9, 0, 0] }] }]] }, layout: 'noBorders' },
+      { absolutePosition: { x: 56, y: split - 128 }, table: { widths: [pw - 112], heights: [104], body: [[{ stack: [{ text: cut(title, 70), font: 'Jakarta', bold: true, fontSize: title.length > 34 ? 26 : 34, color: '#ffffff', lineHeight: 1.1 }, { text: cut(clean(t.subtitle) || (applied.length ? applied.map(clean).join(', ') : brand), 110), color: '#c3c8e4', fontSize: 12.5, margin: [0, 9, 0, 0] }] }]] }, layout: 'noBorders' },
       { absolutePosition: { x: 56, y: split + 40 }, columns: [['Leads', fmtNum(leads.length)], ['Unique companies', fmtNum(uniqueCompanies(leads))], ['Contacted', fmtPct(leads.filter((l) => l.stage >= 2).length, leads.length)], ['Converted', fmtNum(leads.filter((l) => l.stage >= 6).length)]].map(([k, v]) => ({ width: (pw - 112) / 4, stack: [{ text: v, font: 'Jakarta', bold: true, fontSize: 24, color: INK }, { text: k, color: INK2, fontSize: 9.5 }] })) },
       { absolutePosition: { x: 56, y: split + (wide ? 116 : 130) }, table: { widths: [92, pw - 112 - 104], body: [['Prepared by', brand], ['Generated', fmtDateTime(generatedAt)], ...(titlePath ? [['Drill level', clean(titlePath)]] : []), ['Applied filters', cut(filterLine, 420)]].map(([a, b]) => [{ text: a, color: INK3 }, { text: b, color: INK }]) }, layout: { hLineWidth: (i, n) => (i && i < n.table.body.length ? 0.6 : 0), vLineWidth: () => 0, hLineColor: () => LINE, paddingLeft: () => 0, paddingTop: () => 7, paddingBottom: () => 7 } },
       { text: ' ', fontSize: 1 }
@@ -210,7 +236,7 @@ export function buildReport({ template: t, leads, people, segments, tasks, setti
     info: { title, author: brand, creator: 'Northlead' },
     defaultStyle: { font: 'Inter', fontSize: 9.5, color: INK, lineHeight: 1.25 },
     styles: { h2: { font: 'Jakarta', bold: true, fontSize: 15, color: INK }, h3: { bold: true, fontSize: 9.5, color: INK2, margin: [0, 0, 0, 7] }, sub: { color: INK2, fontSize: 8.8, margin: [0, 2, 0, 0] }, th: { bold: true, fontSize: 8, color: INK2 } },
-    background: (page) => (hasCover && page === 1 ? { canvas: [{ type: 'rect', x: 0, y: 0, w: pw, h: split, color: INK }, { type: 'rect', x: 0, y: split, w: pw, h: ph - split, color: '#ffffff' }, { type: 'rect', x: 0, y: split, w: pw, h: 4, color: ACCENT }] } : null),
+    background: (page) => (hasCover && page === 1 ? { svg: coverArt(pw, split), width: pw, height: split } : null),
     header: (page) => (hasCover && page === 1 ? null : { margin: [MARGIN.x, 26, MARGIN.x, 0], stack: [{ columns: [{ text: brand, bold: true, fontSize: 8, color: INK }, { text: cut(title, 80), alignment: 'right', fontSize: 8, color: INK2 }] }, { canvas: [{ type: 'line', x1: 0, y1: 6, x2: W, y2: 6, lineWidth: 0.6, lineColor: LINE }] }] }),
     footer: (page, pages) => (hasCover && page === 1 ? null : { margin: [MARGIN.x, 14, MARGIN.x, 0], columns: [{ width: '*', text: `Applied filters: ${cut(filterLine, wide ? 140 : 84)}`, fontSize: 7.5, color: INK3 }, { width: 170, text: `${fmtDate(now)}   ·   Page ${page} of ${pages}`, alignment: 'right', fontSize: 7.5, color: INK3 }] }),
     // Never leave a heading alone at the foot of a page.

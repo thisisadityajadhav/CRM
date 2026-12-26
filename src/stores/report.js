@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
-import { applyFilter, clone, describeFilter, emptyFilter, normalizeFilter } from '../lib/filter.js'
+import { applyFilter, clone, describeFilter, emptyFilter, facetCounts, normalizeFilter } from '../lib/filter.js'
 import { saveBlob } from '../lib/files.js'
 import { renderReport } from '../report/client.js'
 import { SECTION_LABEL, TEMPLATES } from '../report/templates.js'
@@ -18,6 +18,9 @@ export const useReport = defineStore('report', () => {
 
   const filter = computed(() => (t.value.useCurrent ? x.filter : t.value.filter))
   const path = computed(() => (t.value.useCurrent ? x.path : t.value.path))
+  const counts = computed(() => (t.value.useCurrent ? x.counts : facetCounts(data.leads, t.value.filter, t.value.path, data.now)))
+  function setFilter(f) { if (t.value.useCurrent) x.filter = f; else t.value = { ...t.value, filter: f } }
+  function setPath(p) { if (t.value.useCurrent) x.path = p; else t.value = { ...t.value, path: p } }
   const leads = computed(() => applyFilter(data.leads, filter.value, path.value, data.now))
   const applied = computed(() => describeFilter(filter.value, path.value, data.ctx))
   const changed = computed(() => JSON.stringify(t.value) !== base.value)
@@ -45,7 +48,9 @@ export const useReport = defineStore('report', () => {
       applied: applied.value, titlePath: path.value.map((p) => p.label).join(' > ')
     }
   }
+  let saving = null // a download in progress; previews wait for it instead of cancelling it
   async function render() {
+    if (saving) await saving.catch(() => {})
     busy.value = true; error.value = ''
     try { bytes.value = await renderReport(input()); busy.value = false } catch (e) {
       if (e.name === 'AbortError') return // a newer render is already running
@@ -54,7 +59,10 @@ export const useReport = defineStore('report', () => {
   }
   async function download() {
     session.assertEdit()
-    const file = await renderReport(input())
+    busy.value = true
+    saving = renderReport(input())
+    let file
+    try { file = await saving } finally { saving = null; busy.value = false }
     session.assertEdit()
     bytes.value = file
     saveBlob(new Blob([file.slice()], { type: 'application/pdf' }), `${t.value.title || 'Report'} ${data.now}.pdf`)
@@ -62,10 +70,12 @@ export const useReport = defineStore('report', () => {
   function save(name) {
     const { id, about, icon, ...rest } = clone(t.value)
     void about; void icon
+    // A saved report always keeps the leads it was made for.
+    Object.assign(rest, { useCurrent: false, filter: clone(filter.value), path: clone(path.value) })
     const builtIn = TEMPLATES.some((b) => b.id === id)
     const next = data.put('templates', { ...rest, ...(builtIn || name ? {} : { id }), name: name || t.value.name }, `Saved report “${name || t.value.name}”`)
-    t.value = { ...t.value, id: next, name: name || t.value.name }
+    t.value = { ...t.value, ...rest, id: next, name: name || t.value.name }
     base.value = JSON.stringify(t.value)
   }
-  return { t, bytes, busy, error, filter, path, leads, applied, changed, saved, open, setUseCurrent, render, download, save }
+  return { t, bytes, busy, error, filter, path, counts, setFilter, setPath, leads, applied, changed, saved, open, setUseCurrent, render, download, save }
 })

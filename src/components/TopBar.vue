@@ -42,8 +42,8 @@ async function add(kind) {
 </template>
 
 <style scoped>
-.bar { position: sticky; top: 0; z-index: 20; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 32px; background: color-mix(in srgb, var(--canvas) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-.search { display: flex; align-items: center; gap: 9px; width: min(340px, 42vw); height: 36px; padding: 0 9px 0 12px; border: 1px solid var(--line); background: var(--surface); border-radius: 9px; color: var(--ink-3); transition: border-color var(--ease); }
+.bar { position: sticky; top: 0; z-index: 20; height: 60px; display: flex; align-items: center; gap: 10px; padding: 0 32px; background: var(--bar); backdrop-filter: blur(22px) saturate(1.5); }
+.search { display: flex; align-items: center; gap: 9px; width: min(340px, 42vw); height: 36px; padding: 0 9px 0 12px; border: 1px solid var(--line); background: var(--field); border-radius: 11px; color: var(--ink-3); transition: border-color var(--ease); }
 .search:hover { border-color: var(--line-strong); }
 .burger { display: none; }
 .mode.editing { --el-segmented-item-selected-bg-color: var(--edit-bg); --el-segmented-item-selected-color: var(--edit-ink); }

@@ -79,6 +79,12 @@ npm run build && npm run fixtures && npm run test:e2e
 
 Test workbooks are generated and contain invented names only. They are never part of the app.
 
+## Filtering, drilling and reports
+
+- The same filter bar sits on Home, Leads, Follow-ups and Reports: Tab, Sector, Status, Owner and Date, plus one-tap lists such as *Contacted*, *Followed up* and *Follow-up due*.
+- Open a sector from any chart or from the strip on the Leads page, and the Leads page lists exactly those leads. *List these N* on Home takes you there.
+- For a report on one sector's followed-up leads: open Reports, pick the sector, tap *Followed up*, choose a template. *Save template* keeps the filters with it.
+
 ## Where things are
 
 | Folder | Contents |

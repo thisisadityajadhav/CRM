@@ -4,7 +4,7 @@ import { computed, ref } from 'vue'
 import { DIMS, countBy } from '../lib/dims.js'
 import { fmtNum } from '../lib/metrics.js'
 import { useData } from '../stores/data.js'
-const props = defineProps({ dim: { type: String, required: true }, value: { type: Object, default: () => ({}) }, counts: { type: Map, required: true }, open: Boolean })
+const props = defineProps({ dim: { type: String, required: true }, value: { type: Object, default: () => ({}) }, counts: { type: Map, required: true }, open: Boolean, bare: Boolean })
 const emit = defineEmits(['change'])
 const data = useData()
 const expanded = ref(props.open), all = ref(false), q = ref('')
@@ -27,8 +27,8 @@ function toggle(v, side) {
 }
 </script>
 <template>
-  <section class="facet">
-    <button class="head" :aria-expanded="expanded" @click="expanded = !expanded"><span class="grow">{{ DIMS[dim].label }}</span><span v-if="n" class="badge num">{{ n }}</span><el-icon class="chev" :class="{ expanded }"><IArrowDown /></el-icon></button>
+  <section class="facet" :class="{ bare }">
+    <button v-if="!bare" class="head" :aria-expanded="expanded" @click="expanded = !expanded"><span class="grow">{{ DIMS[dim].label }}</span><span v-if="n" class="badge num">{{ n }}</span><el-icon class="chev" :class="{ expanded }"><IArrowDown /></el-icon></button>
     <div v-if="expanded" class="opts">
       <el-input v-if="options.length > LIMIT || q" v-model="q" size="small" clearable :placeholder="`Find in ${DIMS[dim].plural}`" :aria-label="`Find in ${DIMS[dim].plural}`" />
       <div v-for="o in shown" :key="o.value" class="opt" :class="{ in: inc.includes(o.value), ex: exc.includes(o.value), zero: !o.live }">
@@ -42,6 +42,7 @@ function toggle(v, side) {
 </template>
 <style scoped>
 .facet { border-bottom: 1px solid var(--line); }
+.bare { border: 0; } .bare .opts { padding: 0; }
 .head { width: 100%; display: flex; align-items: center; gap: 8px; padding: 11px 4px; font-weight: 600; font-size: 13px; }
 .badge { background: var(--accent-soft); color: var(--accent-ink); border-radius: 99px; padding: 0 7px; font-size: 11.5px; }
 .chev { color: var(--ink-3); transition: transform var(--ease); font-size: 12px; } .chev.expanded { transform: rotate(180deg); }
@@ -49,7 +50,7 @@ function toggle(v, side) {
 .opts .el-input { margin-bottom: 5px; }
 .opt { display: flex; border-radius: 7px; } .opt:hover { background: var(--hover); }
 .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 5px 6px; font-size: 13px; }
-.box { width: 15px; height: 15px; border: 1px solid var(--line-strong); border-radius: 4px; flex: none; display: grid; place-items: center; font-size: 11px; color: var(--on-accent); background: var(--surface); }
+.box { width: 15px; height: 15px; border: 1px solid var(--line-strong); border-radius: 4px; flex: none; display: grid; place-items: center; font-size: 11px; color: var(--on-accent); background: var(--field); }
 .in .box { background: var(--accent); border-color: var(--accent); }
 .ex .box { background: var(--rose-ink); border-color: var(--rose-ink); } .ex .pick .clip { text-decoration: line-through; color: var(--ink-3); }
 .cnt { color: var(--ink-3); font-size: 12px; } .zero:not(.in, .ex) .pick { color: var(--ink-3); }

@@ -48,6 +48,6 @@ const fields = Object.entries(RULE_FIELDS)
 <style scoped>
 .g { display: grid; gap: 8px; }
 .nested { border: 1px solid var(--line); border-left: 2px solid var(--accent-line); border-radius: 9px; padding: 10px; background: var(--surface-2); }
-.rule { display: grid; gap: 5px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+.rule { display: grid; gap: 5px; padding: 8px; border: 1px solid var(--line); border-radius: 9px; background: var(--field-on); }
 .g :deep(.el-segmented) { min-height: 28px; padding: 2px; }
 </style>

@@ -54,13 +54,17 @@ describe('PDF reports', () => {
   })
   it('makes exactly one appendix page per group, both ways round', async () => {
     for (const orientation of ['portrait', 'landscape']) for (const dim of ['segment', 'sector']) {
-      const pages = await check(`appendix-${dim}-${orientation}`, { ...TEMPLATES[4], orientation, sections: ['cover'], appendix: dim })
+      const pages = await check(`appendix-${dim}-${orientation}`, { ...TEMPLATES.at(-1), orientation, sections: ['cover'], appendix: dim })
       const n = new Set(leads.map((l) => (dim === 'segment' ? l.segmentId : l.sector))).size
       expect(pages).toHaveLength(n + 1)
     }
   })
+  it('keeps one page per group when every name is long', async () => {
+    const long = leads.map((l) => enrich({ ...l, company: 'Consolidated ' + l.company + ' (International Holdings Group)', contact1: 'Maximiliana Featherstonehaugh-Venkataraman' }))
+    for (const orientation of ['portrait', 'landscape']) expect(await check('long-' + orientation, { ...TEMPLATES.at(-1), orientation, sections: ['cover'], appendix: 'segment' }, long)).toHaveLength(6)
+  })
   it('survives every section with no leads, odd text and long words', async () => {
-    const all = { ...TEMPLATES[4], sections: SECTIONS.map((s) => s.key), appendix: 'owner' }
+    const all = { ...TEMPLATES.at(-1), sections: SECTIONS.map((s) => s.key), appendix: 'owner' }
     await check('empty', all, [])
     const odd = enrich({ ...leads[0], id: 'odd', company: 'W'.repeat(90) + ' 株式会社 🚀', contact1: 'अशा', sector: 'X'.repeat(80), linkedin1: 'https://linkedin.com/in/x' })
     await check('odd', { ...all, orientation: 'landscape' }, [odd, ...leads.slice(0, 40)])

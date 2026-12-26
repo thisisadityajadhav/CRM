@@ -108,12 +108,23 @@ const scenarios = {
     const inView = async () => num((await p.locator('.crumbs > .faint.small').textContent()).split(' of ')[0])
     // Segment, then sector, by clicking the bars on the canvas.
     const chart = () => p.locator('.card', { has: p.locator('h3', { hasText: /^By / }) }).locator('canvas').first()
-    let b = await chart().boundingBox(); await chart().click({ position: { x: b.width * 0.42, y: 25 } }); await p.waitForTimeout(900)
+    let b = await chart().boundingBox(); await chart().click({ position: { x: b.width * 0.36, y: 54 } }); await p.waitForTimeout(900)
     assert.equal(await inView(), 112, 'first bar is Master')
-    b = await chart().boundingBox(); await chart().click({ position: { x: b.width * 0.42, y: 14 } }); await p.waitForTimeout(900)
+    b = await chart().boundingBox(); await chart().click({ position: { x: b.width * 0.3, y: 47 } }); await p.waitForTimeout(900)
     const deep = await inView(); assert.ok(deep > 0 && deep < 112)
     assert.equal(num(await p.locator('.kpi b.num').first().textContent()), deep, 'the figures follow')
-    await go(p, 'leads'); assert.equal(num((await p.locator('.page-head p').first().textContent()).split(' lead')[0]), deep, 'drill-down survives a change of screen')
+    const sector = (await p.locator('.crumb').last().textContent()).trim()
+    await nav(p, 'All Leads').click(); await settle(p); const listed = async () => num((await p.locator('.page-head p').first().textContent()).split(' lead')[0])
+    assert.equal(await listed(), deep, 'the sidebar keeps the drill-down'); assert.equal((await p.locator('h1').textContent()).trim(), sector)
+    // Drill inside Leads: open another sector from the strip, and only its rows are listed.
+    await nav(p, 'All Leads').click(); await settle(p); assert.equal(await listed(), 320, 'a second click shows everything')
+    await p.locator('.drill .el-select').first().click(); await p.getByRole('option', { name: 'Sector' }).click(); await settle(p)
+    const g = p.locator('.g').nth(1), name = (await g.locator('.clip').textContent()).trim(), n = num(await g.locator('b').textContent()); await g.click(); await settle(p)
+    assert.equal(await listed(), n); const rows = await p.locator('tbody tr').allInnerTexts(); assert.ok(rows.length === Math.min(n, 50) && rows.every((r) => r.includes(name)), 'every row is in the sector')
+    // Choosing another sector in the filter replaces the level instead of finding nothing.
+    await p.locator('.pill', { hasText: 'Sector' }).click(); const other = p.locator('.el-popper .opt:not(.in) .pick').first(), m = num(await other.locator('.cnt').textContent()); assert.ok(m > 0); await other.click(); await settle(p)
+    assert.ok(await listed() >= m); await p.keyboard.press('Escape'); await go(p, ''); await p.getByRole('button', { name: 'Clear all' }).click(); await settle(p)
+    b = await chart().boundingBox(); await chart().click({ position: { x: b.width * 0.36, y: 54 } }); await p.waitForTimeout(900); b = await chart().boundingBox(); await chart().click({ position: { x: b.width * 0.3, y: 47 } }); await p.waitForTimeout(900)
     await go(p, ''); await p.getByRole('button', { name: 'Back' }).click(); assert.equal(await inView(), 112)
     await p.getByRole('button', { name: 'Reset' }).click(); assert.equal(await inView(), 320)
     // Filter by this, then exclude, add up to the whole.
@@ -187,11 +198,17 @@ const scenarios = {
     const pages = async () => p.locator('.main .bar .num').textContent()
     for (const t of ['Segment Performance', 'Team Performance', 'Follow-up Action List', 'Custom']) { await p.locator('.tpl', { hasText: t }).click(); await p.waitForFunction((n) => document.querySelector('.main .bar .strong')?.textContent === n && /page/.test(document.querySelector('.main .bar .num').textContent), t === 'Custom' ? 'Lead Report' : t); await p.waitForTimeout(500) }
     assert.match(await pages(), /\d+ pages/); assert.equal(await p.locator('.banner').count(), 0, 'previews work in Read only')
+    // The filters from Leads work here: one sector, already followed up.
+    const total = async () => num((await p.locator('.page-head p').textContent()).split(' of ')[0])
+    await p.locator('.presets button', { hasText: 'Followed up' }).click(); await settle(p); const followed = await total(); assert.ok(followed > 0 && followed < 320)
+    await p.locator('.pill', { hasText: 'Sector' }).click(); const pick = p.locator('.el-popper .pick').nth(1), hits = num(await pick.locator('.cnt').textContent()); await pick.click(); await settle(p); assert.equal(await total(), hits); await p.keyboard.press('Escape')
+    await p.waitForTimeout(1500); assert.match(await pages(), /page/)
     await p.locator('.sec', { hasText: 'Lead list' }).locator('.el-checkbox').click()
     await p.getByRole('button', { name: 'Save template' }).click(); await p.locator('.banner').waitFor(); await p.getByLabel('Template name').fill('Board pack'); await p.getByRole('button', { name: 'Save', exact: true }).click(); await p.locator('.tpl', { hasText: 'Board pack' }).waitFor()
-    const d = await download(p, () => p.getByRole('button', { name: 'Download PDF' }).click())
+    // Change the report and download at once: the preview refresh must not cancel the file.
+    const d = await download(p, async () => { await p.locator('.side').getByText('Landscape').click(); await p.waitForTimeout(250); await p.getByRole('button', { name: 'Download PDF' }).click() })
     assert.match(d.name, /\.pdf$/); assert.equal(readFileSync(d.path).subarray(0, 5).toString(), '%PDF-')
-    await p.reload(); await p.locator('.tpl', { hasText: 'Board pack' }).waitFor()
+    await p.reload(); await p.locator('.tpl', { hasText: 'Board pack' }).click(); await settle(p); const leave = p.getByRole('button', { name: 'Switch' }); if (await leave.count()) await leave.click(); await settle(p); assert.equal(await total(), hits, 'a saved report keeps its filters')
   },
 
   async files(p) {

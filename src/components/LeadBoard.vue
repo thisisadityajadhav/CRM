@@ -43,11 +43,11 @@ function drop(status) { move(drag.value, status); drag.value = null; over.value 
 </template>
 <style scoped>
 .board { display: grid; grid-auto-flow: column; grid-auto-columns: 262px; gap: 12px; padding-bottom: 12px; margin: 0 -32px; padding-inline: 32px; }
-.col { background: var(--hover); border: 1px solid transparent; border-radius: 13px; display: flex; flex-direction: column; max-height: calc(100vh - 250px); min-height: 300px; transition: border-color var(--ease), background var(--ease); }
+.col { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 18px; display: flex; flex-direction: column; max-height: calc(100vh - 250px); min-height: 300px; transition: border-color var(--ease), background var(--ease); }
 .col.over { border-color: var(--accent); background: var(--accent-soft); }
 .col header { display: flex; align-items: center; gap: 8px; padding: 12px 14px 8px; font-size: 13px; } i { width: 8px; height: 8px; border-radius: 50%; }
 .cards { padding: 2px 8px 10px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-.lead { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; transition: box-shadow var(--ease), border-color var(--ease), opacity var(--ease); }
+.lead { background: var(--field-on); border: 1px solid var(--line); border-radius: 13px; padding: 10px 12px; cursor: pointer; transition: box-shadow var(--ease), border-color var(--ease), opacity var(--ease); }
 .lead:hover { border-color: var(--line-strong); box-shadow: var(--shadow-2); } .grab { cursor: grab; } .ghost { opacity: 0.4; }
 .foot { margin-top: 8px; min-height: 22px; } .late { color: var(--rose-ink); font-weight: 600; } .more, .none { text-align: center; padding: 8px; }
 @media (max-width: 760px) { .board { margin: 0 -16px; padding-inline: 16px; } }
