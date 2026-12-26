@@ -1,0 +1,37 @@
+{
+  "name": "northlead-crm",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A private, browser-only lead-tracking CRM",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "node scripts/serve-dist.mjs",
+    "test": "vitest run",
+    "fixtures": "node scripts/make-fixtures.mjs",
+    "test:e2e": "node tests/e2e.mjs"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
+    "echarts": "^6.1.0",
+    "element-plus": "^2.14.10",
+    "exceljs": "^4.4.0",
+    "pdfjs-dist": "^6.5.438",
+    "pdfmake": "^0.3.16",
+    "pinia": "^4.1.1",
+    "vue": "^3.5.48",
+    "vue-router": "^5.7.7"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.1.2",
+    "fake-indexeddb": "^6.2.9",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
