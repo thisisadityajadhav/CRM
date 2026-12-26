@@ -68,3 +68,33 @@ export async function writeSheets(sheets) {
   }
   return wb.xlsx.writeBuffer()
 }
+
+/**
+ * Write CRM changes back into the workbook that was uploaded, leaving everything else as it was.
+ * @param edits [{ sheet, headerRow, ownerCol, cells: [{ row, col, v, link }], append: [[{ col, v, link }]] }]
+ */
+export async function updateWorkbook({ buffer, edits }) {
+  const wb = new Excel.Workbook()
+  await wb.xlsx.load(buffer)
+  const set = (ws, row, col, v, link) => {
+    const c = ws.getCell(row, col + 1)
+    if (v === '' || v == null) c.value = null
+    else if (link && /^https?:/i.test(v)) c.value = { text: v, hyperlink: v }
+    else if (/^\d{4}-\d\d-\d\d$/.test(v)) { c.value = new Date(v + 'T00:00:00Z'); if (!c.numFmt || c.numFmt === 'General') c.numFmt = 'dd mmm yyyy' }
+    else c.value = v
+  }
+  for (const e of edits) {
+    const ws = wb.getWorksheet(e.sheet)
+    if (!ws) continue
+    if (e.newOwnerCol) {
+      const head = ws.getCell(e.headerRow, e.ownerCol + 1), prev = ws.getCell(e.headerRow, e.ownerCol)
+      head.value = 'Owner'
+      head.style = { ...prev.style }
+      ws.getColumn(e.ownerCol + 1).width = 20
+    }
+    for (const c of e.cells) set(ws, c.row, c.col, c.v, c.link)
+    let row = e.lastRow
+    for (const cells of e.append) { row++; for (const c of cells) set(ws, row, c.col, c.v, c.link) }
+  }
+  return wb.xlsx.writeBuffer()
+}

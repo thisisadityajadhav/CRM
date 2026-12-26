@@ -9,9 +9,9 @@ import { resolvePlan } from '../lib/importer.js'
 import { useSession } from './session.js'
 import { useToasts } from './toasts.js'
 
-const SETTINGS = { id: 'settings', workspace: 'Northlead', logo: '', dateOrder: 'DMY', stampActivity: true }
+const SETTINGS = { id: 'settings', workspace: 'Northlead', logo: '', dateOrder: 'DMY', stampActivity: false }
 const LOGGED = new Set(['leads', 'people', 'tasks'])
-const HIDDEN_FIELDS = new Set(['id', 'src', 'pos', 'createdAt', 'updatedAt', 'origin', 'doneAt'])
+const HIDDEN_FIELDS = new Set(['id', 'src', 'pos', 'createdAt', 'updatedAt', 'origin', 'doneAt', 'row'])
 const UNDO_LIMIT = 100
 
 export const useData = defineStore('data', () => {
@@ -30,6 +30,7 @@ export const useData = defineStore('data', () => {
   const tasks = computed(() => [...store.tasks.value.values()].sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999') || a.createdAt - b.createdAt))
   const views = computed(() => [...store.views.value.values()].sort((a, b) => a.name.localeCompare(b.name)))
   const templates = computed(() => [...store.templates.value.values()].sort((a, b) => a.name.localeCompare(b.name)))
+  const sourceFile = computed(() => store.files.value.get('source') ?? null)
   const log = computed(() => [...store.log.value.values()].sort((a, b) => b.ts - a.ts || b.seq - a.seq))
 
   // Leads are immutable records, so an unchanged lead keeps its derived version across edits.
@@ -77,8 +78,9 @@ export const useData = defineStore('data', () => {
     queue = run.catch(() => {})
     return run
   }
-  const setPasscode = async (p) => exclusive(() => session.setPasscode(p, snapshot))
-  const removePasscode = async () => exclusive(() => session.removePasscode(snapshot))
+  // Other open tabs reload, so none keeps writing with the old key (or with no key at all).
+  const setPasscode = async (p) => exclusive(async () => { await session.setPasscode(p, snapshot); channel?.postMessage('reset') })
+  const removePasscode = async () => exclusive(async () => { await session.removePasscode(snapshot); channel?.postMessage('reset') })
 
   async function load() {
     const all = await db.loadAll(session.key)
@@ -101,9 +103,9 @@ export const useData = defineStore('data', () => {
   let seq = 0
 
   /** Readable text for the change log, fixed at the time of the change. */
-  function show(field, v) {
+  function show(field, v, patches = []) {
     if (v == null || v === '') return field === 'ownerId' ? 'Unassigned' : ''
-    if (field === 'ownerId') return store.people.value.get(v)?.name ?? 'Removed person'
+    if (field === 'ownerId') return (store.people.value.get(v) ?? patches.find((p) => p.id === v)?.after)?.name ?? 'Removed person'
     if (field === 'segmentId') return segmentName(v)
     if (field === 'leadId') return ctx.value.leadName(v)
     if (field === 'status') return STATUS_BY_VALUE[v]?.short ?? v
@@ -122,7 +124,7 @@ export const useData = defineStore('data', () => {
       if (!p.after) { entry(p, p.before, { field: 'Record', old: 'Existed', new: 'Deleted' }); continue }
       for (const f of new Set([...Object.keys(p.before), ...Object.keys(p.after)])) {
         if (HIDDEN_FIELDS.has(f) || (p.before[f] ?? '') === (p.after[f] ?? '')) continue
-        entry(p, p.after, { field: FIELD_LABELS[f] ?? f, key: f, old: show(f, p.before[f]), new: show(f, p.after[f]) })
+        entry(p, p.after, { field: FIELD_LABELS[f] ?? f, key: f, old: show(f, p.before[f], patches), new: show(f, p.after[f], patches) })
       }
     }
     return out
@@ -220,11 +222,31 @@ export const useData = defineStore('data', () => {
     for (const a of store.activities.value.values()) if (set.has(a.leadId)) patches.push({ c: 'activities', id: a.id, before: a, after: null })
     commit(`Deleted ${count(ids.length)}`, patches, { toast: true })
   }
-  /** assignments: Map(leadId -> personId | '') */
+  /**
+   * assignments: Map(leadId -> owner). An owner is a person's id, '' for nobody, or 'new:Name'
+   * for somebody typed in on the spot, who joins the team in the same undoable step.
+   */
   function assign(assignments, label) {
-    const patches = [...assignments].filter(([id, p]) => store.leads.value.has(id) && (store.leads.value.get(id).ownerId || '') !== p).map(([id, p]) => patchOf('leads', id, { ownerId: p }))
-    commit(label ?? `Assigned ${count(patches.length)}`, patches, { toast: true })
-    return patches.length
+    session.assertEdit()
+    const fresh = new Map()
+    const resolve = (v) => {
+      if (!v?.startsWith?.('new:')) return v || ''
+      const name = v.slice(4).trim(), k = name.toLowerCase()
+      const found = people.value.find((p) => p.name.trim().toLowerCase() === k)
+      if (!name) return ''
+      if (found) return found.id
+      if (!fresh.has(k)) fresh.set(k, { ...personDefaults(fresh.size), name, id: uid('p') })
+      return fresh.get(k).id
+    }
+    const patches = []
+    for (const [id, who] of assignments) {
+      const owner = resolve(who), l = store.leads.value.get(id)
+      if (l && (l.ownerId || '') !== owner) patches.push(patchOf('leads', id, { ownerId: owner }))
+    }
+    const n = patches.length
+    const created = [...fresh.values()].map((p) => ({ c: 'people', id: p.id, before: null, after: p }))
+    commit(label?.(n) ?? `Assigned ${count(n)}`, [...created, ...patches], { toast: true })
+    return n
   }
 
   /* ---------- activities ---------- */
@@ -252,10 +274,11 @@ export const useData = defineStore('data', () => {
 
   /* ---------- people, tasks, views, templates, segments, settings ---------- */
 
+  const personDefaults = (offset = 0) => ({ email: '', role: '', dailyTarget: null, active: true, color: PERSON_COLORS[(store.people.value.size + offset) % PERSON_COLORS.length], createdAt: Date.now() })
   function savePerson(p) {
     session.assertEdit()
     if (p.id) return commit(`Updated ${p.name}`, [patchOf('people', p.id, p)], { toast: true })
-    const person = { email: '', role: '', dailyTarget: 10, active: true, color: PERSON_COLORS[store.people.value.size % PERSON_COLORS.length], ...p, id: uid('p'), createdAt: Date.now() }
+    const person = { ...personDefaults(), ...p, id: uid('p') }
     commit(`Added ${person.name}`, [{ c: 'people', id: person.id, before: null, after: person }], { toast: true })
     return person.id
   }
@@ -291,13 +314,16 @@ export const useData = defineStore('data', () => {
     const { add, update } = resolvePlan(plan)
     const patches = []
     for (const s of plan.segments) if (!store.segments.value.has(s.segment.id)) { const { isNew, ...seg } = s.segment; void isNew; patches.push({ c: 'segments', id: seg.id, before: null, after: seg }) }
+    ;(plan.people ?? []).forEach((p, i) => patches.push({ c: 'people', id: p.id, before: null, after: { ...personDefaults(i), id: p.id, name: p.name } }))
+    if (plan.file) patches.push({ c: 'files', id: 'source', before: store.files.value.get('source') ?? null, after: { ...plan.file, id: 'source' } })
     for (const l of add) patches.push({ c: 'leads', id: l.id, before: null, after: l })
     for (const u of update) {
       const before = store.leads.value.get(u.id)
-      if (before) patches.push({ c: 'leads', id: u.id, before, after: { ...before, ...u.patch, src: u.src, pos: u.pos, updatedAt: Object.keys(u.patch).length ? Date.now() : before.updatedAt } })
+      if (before) patches.push({ c: 'leads', id: u.id, before, after: { ...before, ...u.patch, src: u.src, row: u.row, pos: u.pos, updatedAt: Object.keys(u.patch).length ? Date.now() : before.updatedAt } })
     }
+    const noise = patches.every((p) => p.c === 'files') && !add.length
     const summary = `${add.length} new, ${update.filter((u) => Object.keys(u.patch).length).length} updated`
-    if (!patches.length) { toasts.info('Nothing to import', 'This file matches what is already here.'); return }
+    if (noise) { toasts.info('Nothing to import', 'This file matches what is already here.'); return }
     commit(`Imported ${plan.fileName}`, patches, { toast: `Import complete: ${summary}`, quietAdds: true, extraLog: { name: plan.fileName, field: 'Import', new: summary } })
   }
   const snapshot = () => Object.fromEntries(db.COLLECTIONS.map((c) => [c, [...store[c].value.values()]]))
@@ -324,7 +350,7 @@ export const useData = defineStore('data', () => {
   }
 
   return {
-    store, now, saving, loaded, settings, segments, people, activePeople, tasks, views, templates, log, leads, leadById, ctx,
+    store, now, saving, loaded, settings, segments, people, activePeople, tasks, views, templates, sourceFile, log, leads, leadById, ctx,
     segmentName, load, undoStack, redoStack, undo, redo, updateLead, updateLeads, addLead, deleteLeads, assign,
     logActivity, deleteActivity, savePerson, saveTask, toggleTask, remove, put, saveSettings, saveSegment,
     applyImport, snapshot, setPasscode, removePasscode, backup, restore, deleteEverything, companyKey

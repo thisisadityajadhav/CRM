@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import ExcelJS from 'exceljs'
 import { CLEAN, originalWorkbook, STANDARD, TABS, rowsFor, addSheet } from '../scripts/fixture-data.mjs'
-import { readSheets, writeSheets } from '../src/lib/xlsxCore.js'
+import { readSheets, updateWorkbook, writeSheets } from '../src/lib/xlsxCore.js'
 import { parseWorkbook, planImport, resolvePlan } from '../src/lib/importer.js'
 import { DEFAULT_SEGMENTS } from '../src/lib/constants.js'
 import { enrich } from '../src/lib/derive.js'
 import { applyFilter, compile, emptyFilter, facetCounts, newRule } from '../src/lib/filter.js'
 import { countBy, DIMS, DRILL_BY, matchConds, uniqueCompanies } from '../src/lib/dims.js'
 import { funnel, heatmap, insights, kpis, segmentComparison, statusRows } from '../src/lib/metrics.js'
-import { buildSheets, toCSV } from '../src/lib/exporter.js'
+import { buildSheets, planSheetUpdate, toCSV } from '../src/lib/exporter.js'
 import { COLUMNS } from '../src/lib/columns.js'
 import { qualityChecks } from '../src/lib/quality.js'
 
@@ -21,7 +21,7 @@ const master = (rows) => [['Master', [[], [], [], STANDARD, ...rows]]]
 const commit = (leads, plan) => {
   const { add, update } = resolvePlan(plan)
   const m = new Map(leads.map((l) => [l.id, l]))
-  for (const u of update) m.set(u.id, { ...m.get(u.id), ...u.patch, src: u.src, pos: u.pos })
+  for (const u of update) m.set(u.id, { ...m.get(u.id), ...u.patch, src: u.src, row: u.row, pos: u.pos })
   for (const a of add) m.set(a.id, a)
   return [...m.values()]
 }
@@ -101,6 +101,34 @@ describe('re-import', () => {
   it('re-imports 5,000 rows with nothing lost', async () => {
     const p = planImport(parseWorkbook(await load(await originalWorkbook(5000, 11))), raw)
     expect([p.add.length, p.conflicts.length, p.missing.length, p.unchanged]).toEqual([0, 0, 0, 5000])
+  })
+  it('writes owners and edits back into the uploaded workbook, and nothing else', async () => {
+    const wb = await originalWorkbook(60); wb.addWorksheet('My own notes').addRow(['leave me alone'])
+    const buffer = await wb.xlsx.writeBuffer()
+    const parsed = parseWorkbook(await readSheets(buffer))
+    let l = planImport(parsed, []).add.map((x) => ({ ...x, origin: 'f.xlsx' }))
+    const target = l.find((x) => x.segmentId === 'master'), ph = l.find((x) => x.segmentId === 'pharma' && x.status === 'Not contacted')
+    l = l.map((x) => (x.id === target.id ? { ...x, ownerId: 'p1', status: 'Converted', notes: 'Edited' } : x.id === ph.id ? { ...x, ownerId: 'p2', status: 'Contacted' } : x))
+    l.push({ id: 'n', segmentId: 'master', company: 'Added Co', status: 'Contacted', ownerId: 'p2', origin: '' })
+    const file = { sheets: parsed.sheets.map((s) => ({ name: s.sheet, segmentId: s.segment.id, layout: s.segment.layout, headerRow: s.headerRow, cols: s.cols, lastRow: s.lastRow, width: s.width })) }
+    const { edits, changed } = planSheetUpdate({ file, leads: l.map((x) => enrich(x)), ctx })
+    expect(changed).toBe(3)
+    const out = await readSheets(await updateWorkbook({ buffer, edits }))
+    expect(out.find((s) => s.name === 'My own notes').rows[0][0].v).toBe('leave me alone')
+    const m = out.find((s) => s.name === 'Master').rows
+    expect(m[3][10].v).toBe('Owner')
+    expect([m[target.row - 1][8].v, m[target.row - 1][9].v, m[target.row - 1][10].v]).toEqual(['Edited', 'Converted', 'Asha Rao'])
+    expect(m.at(-1)[1].v).toBe('Added Co')
+    expect(out.find((s) => s.name === 'Pharma').rows[ph.row - 1][7].v).toBe('Done')
+    // Uploading the updated sheet again changes nothing.
+    const again = planImport(parseWorkbook(out, { people }), l)
+    expect([again.add.length, again.conflicts.length, again.updatedCount]).toEqual([0, 0, 0])
+  })
+  it('turns new names in an Owner column into people, once each', async () => {
+    const s = await book([['Master', [[...STANDARD, 'Owner'], [1, 'A', '', '', '', 'x', '', '', '', '', 'Ravi'], [2, 'B', '', '', '', 'y', '', '', '', '', 'ravi'], [3, 'C', '', '', '', 'z', '', '', '', '', 'Asha Rao'], [4, 'D', '', '', '', 'w']]]])
+    const p = planImport(parseWorkbook(s, { people }), [])
+    expect(p.people.map((x) => x.name)).toEqual(['Ravi'])
+    expect(p.add.map((a) => a.ownerId)).toEqual([p.people[0].id, p.people[0].id, 'p1', ''])
   })
   it('round-trips through our own export', async () => {
     const some = leads.filter((_, i) => i % 25 === 0)

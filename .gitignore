@@ -8,3 +8,4 @@ fixtures
 *.xlsx
 *.csv
 *.northlead
+dist-test

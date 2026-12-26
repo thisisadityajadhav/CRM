@@ -1,6 +1,6 @@
 import { decrypt, encrypt } from './crypto.js'
 
-export const COLLECTIONS = ['segments', 'leads', 'people', 'tasks', 'activities', 'views', 'templates', 'log', 'settings']
+export const COLLECTIONS = ['segments', 'leads', 'people', 'tasks', 'activities', 'views', 'templates', 'log', 'settings', 'files']
 const NAME = 'northlead', VERSION = 1
 let handle = null
 

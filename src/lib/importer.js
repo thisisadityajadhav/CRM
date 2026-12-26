@@ -103,10 +103,14 @@ function readRow(cells, cols, ctx) {
   }
   if ('owner' in cols) {
     const raw = str(at('owner'))
-    const p = ctx.people.find((x) => norm(x.name) === norm(raw) || (x.email && x.email.toLowerCase() === raw.toLowerCase()))
-    if (p) row.ownerId = p.id
-    else if (!raw || norm(raw) === 'unassigned') row.ownerId = ''
-    else ctx.unknownOwner.set(raw, (ctx.unknownOwner.get(raw) ?? 0) + 1)
+    if (!raw || norm(raw) === 'unassigned') row.ownerId = ''
+    else {
+      const same = (x) => x.name.trim().toLowerCase() === raw.toLowerCase() || (x.email && x.email.toLowerCase() === raw.toLowerCase())
+      let p = ctx.people.find(same)
+      // A name in the Owner column that is not on the team yet becomes a person.
+      if (!p) { p = { id: uid('p'), name: raw, isNew: true }; ctx.people.push(p) }
+      row.ownerId = p.id
+    }
   }
   // The cleaned file carries calculated columns. Store one only when it differs from what the notes give,
   // so that the value keeps updating by itself when it agrees.
@@ -139,6 +143,7 @@ function readRow(cells, cols, ctx) {
 export function parseWorkbook(sheets, { segments = DEFAULT_SEGMENTS, people = [], order = 'DMY', now = today() } = {}) {
   const out = [], skipped = []
   const known = [...segments]
+  people = [...people]
   for (const sh of sheets) {
     if (SKIP_SHEETS.has(norm(sh.name))) { skipped.push({ name: sh.name, reason: 'Summary tab, not needed' }); continue }
     const head = findHeader(sh.rows)
@@ -147,7 +152,7 @@ export function parseWorkbook(sheets, { segments = DEFAULT_SEGMENTS, people = []
       skipped.push({ name: sh.name, reason: sh.rows.some((r) => r?.some((c) => c?.v != null && c.v !== '')) ? 'No recognisable header row' : 'Empty tab', known: !!match })
       continue
     }
-    const ctx = { people, dates: { order, now }, unknownStatus: new Map(), unknownOwner: new Map() }
+    const ctx = { people, dates: { order, now }, unknownStatus: new Map() }
     const rows = []
     let empty = 0
     const headerCompany = norm(sh.rows[head.row][head.cols.company]?.v)
@@ -164,12 +169,12 @@ export function parseWorkbook(sheets, { segments = DEFAULT_SEGMENTS, people = []
       known.push(segment)
     }
     out.push({
-      sheet: sh.name, segment, headerRow: head.row + 1, fields: Object.keys(head.cols), rows, empty,
+      sheet: sh.name, segment, headerRow: head.row + 1, cols: head.cols, lastRow: sh.rows.length, width: Math.max(0, ...sh.rows.slice(head.row).map((r) => r?.length ?? 0)), fields: Object.keys(head.cols), rows, empty,
       companies: new Set(rows.map((r) => companyKey(r.company)).filter(Boolean)).size,
-      unknownStatus: [...ctx.unknownStatus], unknownOwner: [...ctx.unknownOwner]
+      unknownStatus: [...ctx.unknownStatus]
     })
   }
-  return { sheets: out, skipped }
+  return { sheets: out, skipped, people: people.filter((p) => p.isNew) }
 }
 
 /* ---------- merge with what is already in the CRM ---------- */
@@ -219,7 +224,7 @@ function pair(rows, leads) {
  * Only a field changed on both sides, to different values, is a conflict. Your value wins by default.
  */
 export function planImport(parsed, leads, { fileName = '', ts = Date.now() } = {}) {
-  const plan = { fileName, add: [], update: [], unchanged: 0, conflicts: [], missing: [], segments: [] }
+  const plan = { fileName, add: [], update: [], unchanged: 0, conflicts: [], missing: [], segments: [], people: parsed.people ?? [] }
   for (const sh of parsed.sheets) {
     const segId = sh.segment.id
     const existing = leads.filter((l) => l.segmentId === segId)
@@ -228,10 +233,9 @@ export function planImport(parsed, leads, { fileName = '', ts = Date.now() } = {
     const fresh = new Set(freeRows)
     sh.rows.forEach((r, i) => {
       const { row, ...values } = r
-      void row
       if (fresh.has(r)) {
         const src = Object.fromEntries(SOURCE_FIELDS.filter((f) => f in values).map((f) => [f, values[f]]))
-        plan.add.push({ id: uid('l'), segmentId: segId, status: 'Not contacted', ownerId: '', ...values, src, pos: i, createdAt: ts, updatedAt: null, origin: fileName })
+        plan.add.push({ id: uid('l'), segmentId: segId, status: 'Not contacted', ownerId: '', ...values, src, row, pos: i, createdAt: ts, updatedAt: null, origin: fileName })
         stat.added++
         return
       }
@@ -248,13 +252,15 @@ export function planImport(parsed, leads, { fileName = '', ts = Date.now() } = {
         clash++
         plan.conflicts.push({ key: `${mine.id}:${f}`, leadId: mine.id, company: mine.company, segmentId: segId, field: f, base: base ?? '', mine: current, theirs, choice: 'mine' })
       }
-      const srcChanged = SOURCE_FIELDS.some((f) => !same(src[f], mine.src?.[f])) || mine.pos !== i
-      if (Object.keys(patch).length || srcChanged || clash) plan.update.push({ id: mine.id, patch, src, pos: i })
+      const srcChanged = SOURCE_FIELDS.some((f) => !same(src[f], mine.src?.[f])) || mine.pos !== i || mine.row !== row
+      if (Object.keys(patch).length || srcChanged || clash) plan.update.push({ id: mine.id, patch, src, row, pos: i })
       if (Object.keys(patch).length) stat.updated++
       else if (!clash) stat.unchanged++
       stat.conflicts += clash
     })
     plan.missing.push(...freeLeads.map((l) => l.id))
+    // Their old row now belongs to somebody else, so forget it: writing back must never hit the wrong row.
+    for (const l of freeLeads) if (l.row) plan.update.push({ id: l.id, patch: {}, src: l.src, row: null, pos: l.pos })
     plan.unchanged += stat.unchanged
     plan.segments.push(stat)
   }

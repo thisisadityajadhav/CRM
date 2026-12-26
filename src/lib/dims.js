@@ -12,7 +12,7 @@ const byList = (list) => (a, b) => {
   const x = list.indexOf(a), y = list.indexOf(b)
   return (x < 0 ? 999 : x) - (y < 0 ? 999 : y)
 }
-const SIGNALS = ['Overdue', 'Due today', 'Due in 7 days', 'Undated follow-up', 'Active today', 'Working', 'Open', 'Closed']
+const SIGNALS = ['Overdue', 'Due today', 'Due in 7 days', 'Undated follow-up', 'Active today', 'Working', 'Open', 'On track', 'Closed']
 
 export const DIMS = {
   segment: {

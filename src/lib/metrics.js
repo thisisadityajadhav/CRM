@@ -89,6 +89,7 @@ export function personStats(leads, tasks, person, now = today()) {
     replied: n([cond('stage', 'Replied / In progress')]),
     converted: n([cond('stage', 'Converted')]),
     overdue: n([cond('signal', 'Overdue')]),
+    onTrack: n([cond('signal', 'On track')]),
     today: n([cond('signal', 'Active today')]),
     last7: own.filter((l) => l.activityDays.some((d) => d <= now && d > addDays(now, -7))).length,
     openTasks: tasks.filter((t) => t.ownerId === person.id && !t.done).length,
@@ -98,7 +99,9 @@ export function personStats(leads, tasks, person, now = today()) {
 }
 
 export function sectorTree(leads, ctx, limit = 40) {
-  const rows = countBy(leads, 'sector', ctx)
+  const contacted = new Map()
+  for (const l of leads) if (l.stage >= 2) contacted.set(l.sector || '', (contacted.get(l.sector || '') ?? 0) + 1)
+  const rows = countBy(leads, 'sector', ctx).map((r) => ({ ...r, contacted: contacted.get(r.value) ?? 0, conds: [cond('sector', r.value)] }))
   return { rows: rows.slice(0, limit), total: rows.length }
 }
 

@@ -52,3 +52,42 @@ const csvCell = (v) => {
   return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 export const toCSV = (sheet) => '\ufeff' + [sheet.header, ...sheet.rows].map((r) => r.map(csvCell).join(',')).join('\r\n')
+
+/**
+ * Work out which cells of the uploaded workbook need to change: the Owner of every lead, plus any
+ * field whose value in the CRM differs from what the sheet had. Untouched cells are not rewritten.
+ */
+export function planSheetUpdate({ file, leads, ctx }) {
+  const edits = []
+  let changed = 0, owners = 0, added = 0
+  const derived = { connection: 'connection', lastActivity: 'lastActivity', nextFollowUp: 'nextFollowUp', nextAction: 'nextAction' }
+  for (const sh of file.sheets) {
+    const own = leads.filter((l) => l.segmentId === sh.segmentId)
+    const width = Math.max(...Object.values(sh.cols)) + 1
+    const newOwnerCol = !('owner' in sh.cols)
+    const ownerCol = newOwnerCol ? Math.max(width, sh.width ?? 0) : sh.cols.owner
+    const statusText = (l) => (sh.layout === 'pharma' ? (l.status === 'Contacted' ? 'Done' : l.status === 'Not contacted' ? '' : l.status) : l.status)
+    const valueOf = (l, f) => (f === 'status' ? statusText(l) : f in derived ? l[f] ?? '' : l[f] ?? '')
+    const isLink = (f) => f === 'linkedin1' || f === 'linkedin2'
+    const cells = [], append = []
+    for (const l of own) {
+      const owner = ctx.people.get(l.ownerId)?.name ?? ''
+      if (l.src && !l.row) continue // no longer in the sheet, so do not put it back
+      if (owner) owners++
+      if (l.src) {
+        cells.push({ row: l.row, col: ownerCol, v: owner })
+        for (const [f, col] of Object.entries(sh.cols)) {
+          if (f === 'owner') continue
+          if (!(f in derived) && (l.src[f] ?? '') === (l[f] ?? '')) continue
+          cells.push({ row: l.row, col, v: valueOf(l, f), link: isLink(f) })
+          if (!(f in derived)) changed++
+        }
+      } else {
+        added++
+        append.push([...Object.entries(sh.cols).filter(([f]) => f !== 'owner').map(([f, col]) => ({ col, v: valueOf(l, f), link: isLink(f) })), { col: ownerCol, v: owner }])
+      }
+    }
+    edits.push({ sheet: sh.name, headerRow: sh.headerRow, ownerCol, newOwnerCol, lastRow: sh.lastRow, cells, append })
+  }
+  return { edits, changed, owners, added }
+}

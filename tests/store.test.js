@@ -7,6 +7,9 @@ import { useExplore } from '../src/stores/explore.js'
 import * as db from '../src/lib/db.js'
 import { readBackupHead } from '../src/lib/backup.js'
 
+// Each test builds its own stores; without this they would act like open tabs of one another.
+vi.stubGlobal('BroadcastChannel', undefined)
+
 let session, data
 const settle = async () => { while (data.saving) await new Promise((r) => setTimeout(r, 5)) }
 const fresh = async () => { setActivePinia(createPinia()); session = useSession(); data = useData(); return session.init() }
@@ -52,11 +55,22 @@ describe('changes', () => {
     data.updateLead(id, { status: 'Contacted' })
     const e = data.log.find((x) => x.field === 'Status')
     expect([e.old, e.new]).toEqual(['Not contacted', 'Contacted'])
+    expect(data.leadById.get(id).lastActivity).toBeNull() // no date is invented unless the setting is on
+    data.undo(); data.saveSettings({ stampActivity: true }); data.updateLead(id, { status: 'Contacted' })
     expect(data.leadById.get(id).lastActivity).toBe(data.now)
     data.undo(); expect(data.leadById.get(id).status).toBe('Not contacted')
     data.redo(); expect(data.leadById.get(id).status).toBe('Contacted')
-    data.undo(); data.undo(); expect(data.leads).toHaveLength(0)
+    data.undo(); data.undo(); data.undo(); expect(data.leads).toHaveLength(0)
     data.redo(); await settle(); await fresh(); await data.load(); expect(data.leads).toHaveLength(1)
+  })
+  it('starts with no leads, people or tasks', () => expect([data.leads.length, data.people.length, data.tasks.length]).toEqual([0, 0, 0]))
+  it('assigns to a typed name and undoes both together', () => {
+    const a = data.addLead({ company: 'A' }), b = data.addLead({ company: 'B' })
+    data.assign(new Map([[a, 'new:Priya'], [b, 'new:priya ']]))
+    expect(data.people.map((p) => p.name)).toEqual(['Priya'])
+    expect(data.leads.every((l) => l.ownerId === data.people[0].id)).toBe(true)
+    expect(data.log.find((x) => x.field === 'Owner')).toMatchObject({ old: 'Unassigned', new: 'Priya' })
+    data.undo(); expect(data.people).toHaveLength(0); expect(data.leads.every((l) => !l.ownerId)).toBe(true)
   })
   it('deletes a lead with its tasks, and restores both', () => {
     const id = data.addLead({ company: 'A' }); data.saveTask({ title: 'T', leadId: id })

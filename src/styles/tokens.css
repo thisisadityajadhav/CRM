@@ -1,0 +1,70 @@
+:root {
+  --canvas: #f7f7f4;
+  --surface: #ffffff;
+  --surface-2: #fbfbf9;
+  --hover: #f3f3ef;
+  --line: #e8e7e1;
+  --line-strong: #d9d8d0;
+  --ink: #151b36;
+  --ink-2: #545b75;
+  --ink-3: #747a91;
+  --accent: #4f46e5;
+  --accent-ink: #4338ca;
+  --accent-soft: #eeedfd;
+  --accent-line: #cfccfa;
+  --on-accent: #ffffff;
+  --shadow-1: 0 1px 2px rgb(21 27 54 / 0.04);
+  --shadow-2: 0 8px 28px -8px rgb(21 27 54 / 0.16), 0 2px 6px rgb(21 27 54 / 0.05);
+  --radius: 12px;
+  --radius-s: 8px;
+  --ease: 180ms cubic-bezier(0.2, 0, 0.1, 1);
+  --head: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --body: 'Inter Variable', system-ui, sans-serif;
+  --edit-bg: #fff6e3;
+  --edit-ink: #7a4b00;
+  --edit-line: #f2dcae;
+
+  --slate-bg: #eef0f5; --slate-ink: #4a5268;
+  --sky-bg: #e6f3fc; --sky-ink: #17608f;
+  --blue-bg: #e6eefd; --blue-ink: #1f51b0;
+  --indigo-bg: #eceafe; --indigo-ink: #4237c4;
+  --violet-bg: #f4e9fd; --violet-ink: #6f2ab4;
+  --teal-bg: #e0f5f3; --teal-ink: #0a6965;
+  --amber-bg: #fdf1d9; --amber-ink: #835400;
+  --green-bg: #e3f5ea; --green-ink: #15693a;
+  --rose-bg: #fdebef; --rose-ink: #ae2d4b;
+  --stone-bg: #f0eeec; --stone-ink: #57504c;
+}
+html.dark {
+  color-scheme: dark;
+  --canvas: #0f1220;
+  --surface: #171b2c;
+  --surface-2: #1b2033;
+  --hover: #20263b;
+  --line: #272d44;
+  --line-strong: #363e5a;
+  --ink: #eceef7;
+  --ink-2: #b0b6cc;
+  --ink-3: #8d94ae;
+  --accent: #8a84f8;
+  --accent-ink: #aaa5ff;
+  --accent-soft: #262550;
+  --accent-line: #3e3b80;
+  --on-accent: #10122a;
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.25);
+  --shadow-2: 0 12px 32px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  --edit-bg: #2f2612;
+  --edit-ink: #f3cf85;
+  --edit-line: #4d3f1c;
+
+  --slate-bg: #262c40; --slate-ink: #bcc3d8;
+  --sky-bg: #15304a; --sky-ink: #94cdf5;
+  --blue-bg: #1b2f57; --blue-ink: #a3c1fb;
+  --indigo-bg: #2a2858; --indigo-ink: #bcb8ff;
+  --violet-bg: #372050; --violet-ink: #d7b0f8;
+  --teal-bg: #123836; --teal-ink: #7fdcd6;
+  --amber-bg: #3c2e10; --amber-ink: #f2c873;
+  --green-bg: #15372a; --green-ink: #86dba9;
+  --rose-bg: #45202c; --rose-ink: #f7a5b8;
+  --stone-bg: #302d2c; --stone-ink: #cfc6c1;
+}

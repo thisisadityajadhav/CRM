@@ -10,3 +10,4 @@ function run(op, payload) {
 }
 export const readWorkbook = (buffer) => run('read', buffer)
 export const writeWorkbook = (sheets) => run('write', sheets)
+export const updateOriginal = (payload) => run('update', payload)

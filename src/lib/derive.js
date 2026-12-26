@@ -102,7 +102,10 @@ export function enrich(lead, { now = today(), dateOrder = 'DMY' } = {}) {
   if (l.lastActivity === now) l.signals.push('Active today')
   if (l.stage >= 2 && !closed) l.signals.push('Working')
   if (closed) l.signals.push('Closed')
-  else l.signals.push('Open')
+  else {
+    l.signals.push('Open')
+    if (!l.daysOverdue) l.signals.push('On track')
+  }
   l.statusOrder = Object.keys(STATUS_BY_VALUE).indexOf(lead.status)
   l.search = [lead.company, lead.sector, lead.contact1, lead.contact2, lead.designation, lead.mappedRole, lead.market, lead.notes]
     .filter(Boolean).join('\n').toLowerCase()
