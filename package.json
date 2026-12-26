@@ -22,6 +22,7 @@
     "echarts": "^6.1.0",
     "element-plus": "^2.14.10",
     "exceljs": "^4.4.0",
+    "jszip": "^3.10.2",
     "pdfjs-dist": "^6.5.438",
     "pdfmake": "^0.3.16",
     "pinia": "^4.1.1",
